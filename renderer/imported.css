@@ -1,0 +1,28 @@
+.importPage { min-inline-size:0; }
+.importPage .importTitle { position:absolute;inline-size:1px;block-size:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap }
+.importPage .importTabs { scroll-padding-inline:10px }
+.importPage .importTabs button { white-space:nowrap }
+.importPage .importNative { min-inline-size:0;overflow-wrap:anywhere;--ha-card-border-radius:var(--r-xl) }
+.importPage .importNative>* { display:block;max-inline-size:100% }
+.importPage :is(.importNative,.importBadge):has(>[hidden]),.importPage :is(.importBadges,.importGroup,.importCards,.importHeader,.importFooter,.importGrid,.importStack):empty { display:none }
+.importPage .importHeader { display:grid;grid-template-columns:minmax(0,1fr);gap:12px }
+.importPage .importBadges { display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0 }
+.importPage .importBadges.scrolling { flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-block:4px }
+.importPage .importBadge { flex:none;max-width:100% }
+.importPage .importHeader.center { --card-text-align:center }
+.importPage .importHeader.center .importBadges:not(.scrolling) { justify-content:center }
+.importPage .importCards { display:grid;align-items:start;gap:12px;min-width:0 }
+.importPage .importFooter { width:100%;margin-inline:auto }
+.importPage .importPanel { min-width:0;width:100%;margin-inline:auto }
+.importPage .importGallery { max-width:clamp(34rem,calc((100dvh - var(--bar) - 9rem)*1.5),78rem) }
+.importPage .importGallery .importStack { gap:14px }
+.importPage :is(.importGallery,.importHeader) .importMarkdown { background:none;border:0;--ha-card-background:transparent }
+.importPage .importGallery .importMarkdown { --card-text-align:center }
+.importPage .importGallery .importPhoto { overflow:hidden;background:var(--sunk);border:0;box-shadow:var(--s2) }
+.importPage .importGallery .importPhoto>* { width:100%;height:auto }
+@media(max-width:760px){
+  .importPage .importCards { grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr))!important;gap:10px }
+  .importPage .importGallery .importStack { gap:10px }
+  .importPage .importHeader.responsive { --card-text-align:center }
+  .importPage .importHeader.responsive .importBadges:not(.scrolling) { justify-content:center }
+}

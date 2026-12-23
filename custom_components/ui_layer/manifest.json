@@ -1,0 +1,11 @@
+{
+  "domain": "ui_layer",
+  "name": "UI Layer",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://www.home-assistant.io/integrations/frontend/",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "version": "0.3.0"
+}

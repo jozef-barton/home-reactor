@@ -1,0 +1,7 @@
+{
+  "title":"UI Layer",
+  "config":{
+    "step":{"user":{"title":"Add UI Layer","description":"React and imported dashboard views start on for all accounts after a refresh. Existing permissions and saved dashboards stay intact. Choose Renderer in Settings or your profile to change pages or appearance."}},
+    "abort":{"already_configured":"UI Layer is already installed.","yaml":"UI Layer is already enabled in configuration.yaml."}
+  }
+}

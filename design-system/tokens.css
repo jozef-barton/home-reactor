@@ -1,0 +1,130 @@
+/* ============================================================
+   Internal apps design system: tokens
+   Brand-neutral. Load order:
+     1. tokens.css          (this file: the system)
+     2. brand/active.css    (one line that imports the brand pack in use)
+
+   The brand pack supplies --brand-* inputs (accent colour, logo).
+   Every accent colour in the system is derived from --brand-accent,
+   so changing the brand colour is a one-line change in the pack.
+
+   Light and dark come from light-dark(). The theme follows the OS
+   unless <html data-theme="light|dark"> is set.
+   ============================================================ */
+
+:root{ color-scheme:light dark; }
+:root[data-theme="light"]{ color-scheme:light; }
+:root[data-theme="dark"]{ color-scheme:dark; }
+
+:root{
+  /* ---- Brand inputs (set by the brand pack; fallbacks keep the UI usable without one) ---- */
+  --_brand: var(--brand-accent, #3451D1);
+  --_on-brand: var(--brand-on-accent, #FFFFFF);
+
+  /* ---- Surfaces ---- */
+  --bg:      light-dark(#F7F7F8, #0A0A0B);   /* page canvas */
+  --surface: light-dark(#FFFFFF, #121214);   /* cards, sidebar, top bar, dialogs, inputs */
+  --sunk:    light-dark(#F1F1F3, #1A1A1D);   /* inset areas, stat tiles, code, skeleton base */
+  --hover:   light-dark(#F1F1F3, #222226);   /* row and menu hover */
+  --raised:  light-dark(#F1F1F3, #1A1A1D);   /* neutral chips, pressed */
+
+  /* ---- Text ---- */
+  --ink:      light-dark(#0B0B0C, #FFFFFF);  /* primary text, headings */
+  --ink-2:    light-dark(#3A3A40, #D3D3D8);  /* body, nav labels */
+  --muted:    light-dark(#5A5A62, #A5A5AD);  /* secondary text */
+  --faint:    light-dark(#6B6B74, #8C8C95);  /* meta text, placeholders, icons */
+  --disabled: light-dark(#93939B, #6C6C74);  /* disabled text only */
+
+  /* ---- Lines ---- */
+  --line:   light-dark(#E6E6E9, rgba(255,255,255,.10));  /* default hairline */
+  --line-2: light-dark(#DADADF, rgba(255,255,255,.18));  /* popovers, dialogs, toasts */
+  --ctl:    light-dark(#C4C4CC, rgba(255,255,255,.30));  /* inputs, outline buttons, chips */
+  --strong: light-dark(#000000, #FFFFFF);
+
+  /* ---- Inverse ---- */
+  --ink-fill: light-dark(#000000, #FFFFFF);  /* tooltips */
+  --on-ink:   light-dark(#FFFFFF, #0A0A0B);
+
+  /* ---- Accent: derived from the brand colour. A pack may override any of these. ---- */
+  --accent:        var(--brand-accent-fill,   light-dark(var(--_brand), color-mix(in srgb, var(--_brand) 86%, white)));
+  --on-accent:     var(--_on-brand);
+  --accent-text:   var(--brand-accent-text,   light-dark(var(--_brand), color-mix(in srgb, var(--_brand) 45%, white)));
+  --accent-hover:  var(--brand-accent-hover,  light-dark(color-mix(in srgb, var(--_brand) 80%, black), color-mix(in srgb, var(--_brand) 80%, white)));
+  --accent-active: var(--brand-accent-active, light-dark(color-mix(in srgb, var(--_brand) 55%, black), color-mix(in srgb, var(--_brand) 60%, white)));
+  --accent-soft:   var(--brand-accent-soft,   light-dark(color-mix(in srgb, var(--_brand) 8%, white), color-mix(in srgb, var(--_brand) 22%, #121214)));
+  --tint:    color-mix(in srgb, var(--_brand) 8%, transparent);
+  --tint-2:  color-mix(in srgb, var(--_brand) 14%, transparent);
+  --ring:    light-dark(color-mix(in srgb, var(--_brand) 35%, transparent), color-mix(in srgb, var(--_brand) 60%, transparent));
+  --scrim:   light-dark(rgba(10,10,11,.40), rgba(0,0,0,.62));
+
+  /* ---- Brand ramp (charts, heat cells, ordinal scales) ---- */
+  --b1: var(--_brand);
+  --b2: light-dark(color-mix(in srgb, var(--_brand) 82%, white), color-mix(in srgb, var(--_brand) 82%, #121214));
+  --b3: light-dark(color-mix(in srgb, var(--_brand) 64%, white), color-mix(in srgb, var(--_brand) 66%, #121214));
+  --b4: light-dark(color-mix(in srgb, var(--_brand) 42%, white), color-mix(in srgb, var(--_brand) 52%, #121214));
+  --b5: light-dark(color-mix(in srgb, var(--_brand) 30%, white), color-mix(in srgb, var(--_brand) 40%, #121214));
+  --b6: light-dark(color-mix(in srgb, var(--_brand) 15%, white), color-mix(in srgb, var(--_brand) 30%, #121214));
+  --b7: light-dark(color-mix(in srgb, var(--_brand) 8%, white),  color-mix(in srgb, var(--_brand) 20%, #121214));
+
+  /* ---- Status: text colour + soft background ---- */
+  --good:      light-dark(#17713D, #4CC585);
+  --good-bg:   light-dark(#E5F5EC, rgba(76,197,133,.14));
+  --warn:      light-dark(#8A5410, #E0A24A);
+  --warn-bg:   light-dark(#FBF1DF, rgba(224,162,74,.14));
+  --danger:    light-dark(#C7281F, #FF7A70);
+  --danger-bg: light-dark(#FBE8E6, rgba(255,122,112,.14));
+  --on-danger: #FFFFFF;
+  --info:      var(--brand-info, light-dark(color-mix(in srgb, var(--_brand) 80%, black), color-mix(in srgb, var(--_brand) 45%, white)));
+  --info-bg:   var(--accent-soft);
+
+  /* ---- Severity marks (dots, icons, bars; never text) ---- */
+  --sev-critical:#E5484D; --sev-high:#F08C3A; --sev-medium:#F2C94C; --sev-low:#4BB8D0;
+
+  /* ---- Categorical chart series, in this order ---- */
+  --c1: light-dark(var(--_brand), color-mix(in srgb, var(--_brand) 75%, white));
+  --c2: light-dark(#1F8F4E, #3FB578);
+  --c3: light-dark(#2B2B2D, #E6E7E9);
+  --c4: var(--b4);
+  --c5: light-dark(#B8731A, #E0A24A);
+  --c6: light-dark(#93939B, #8C8C95);
+
+  /* ---- Shadows: floating layers only ---- */
+  --s1: 0 1px 2px light-dark(rgba(8,10,16,.05), rgba(0,0,0,.40));
+  --s2: 0 2px 6px light-dark(rgba(8,10,16,.08), rgba(0,0,0,.45));
+  --s3: 0 8px 24px light-dark(rgba(8,10,16,.10), rgba(0,0,0,.55)), 0 2px 6px light-dark(rgba(8,10,16,.05), rgba(0,0,0,.40));
+
+  /* ---- Type ---- */
+  --sans: var(--brand-font-sans, "Geist"), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: var(--brand-font-mono, "Geist Mono"), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* ---- Radii ---- */
+  --r-sm:4px; --r-md:6px; --r-lg:10px; --r-xl:16px; --r-pill:999px;
+
+  /* ---- Motion ---- */
+  --ease: cubic-bezier(.2,.8,.2,1);
+  --dur-fast:120ms; --dur-base:200ms; --dur-slow:320ms;
+}
+
+/* ---- Logo slot -------------------------------------------------
+   The logo is a single-colour SVG used as a mask, so one file works
+   in light and dark and takes the text colour. The brand pack sets
+   mask-image on these two classes (a url() must sit in the pack's own
+   file so that it resolves next to the pack) and the size variables.
+   Markup:  <span class="brand-logo" role="img" aria-label="..."></span>
+   ---------------------------------------------------------------- */
+.brand-logo,.brand-mark{
+  display:block;
+  background: var(--ink);
+  -webkit-mask-repeat:no-repeat; mask-repeat:no-repeat;
+  -webkit-mask-size:contain; mask-size:contain;
+}
+.brand-logo{
+  width: var(--brand-logo-width, 96px);
+  height: var(--brand-logo-height, 24px);
+  -webkit-mask-position:left center; mask-position:left center;
+}
+.brand-mark{
+  width: var(--brand-mark-size, 24px);
+  height: var(--brand-mark-size, 24px);
+  -webkit-mask-position:center; mask-position:center;
+}

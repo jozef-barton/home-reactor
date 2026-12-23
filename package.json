@@ -1,0 +1,36 @@
+{
+  "name": "ui-layer",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./check-boundary": "./scripts/check-boundary.mjs",
+    "./kit": "./src/kit/index.ts",
+    "./vite": "./scripts/token-fallback.mjs",
+    "./design-system/*": "./design-system/*"
+  },
+  "files": ["src", "design-system", "scripts"],
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "check": "node scripts/check-boundary.mjs && tsc --noEmit",
+    "build": "npm run check && vite build",
+    "test": "node tests/run.mjs"
+  },
+  "dependencies": {
+    "@chakra-ui/react": "3.38.0",
+    "@emotion/react": "11.14.0",
+    "@fontsource/geist-mono": "5.3.1",
+    "@fontsource/geist-sans": "5.3.1",
+    "lucide-react": "1.91.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "playwright": "1.62.1",
+    "typescript": "5.9.3",
+    "vite": "8.4.2"
+  }
+}

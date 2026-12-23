@@ -1,0 +1,28 @@
+/* Brand pack: neutral placeholder.
+   Copy this folder, rename it, and edit the values to make a real brand pack.
+   Required: --brand-accent, and the two logo rules at the bottom.
+   Everything else is optional; the system derives it. */
+:root{
+  /* The one brand colour. Hover, pressed, soft backgrounds, focus ring,
+     links and the chart ramp are all derived from it. */
+  --brand-accent: #3451D1;
+
+  /* Logo size (the files are set at the bottom of this file). */
+  --brand-logo-width: 104px;
+  --brand-logo-height: 24px;
+
+  /* Optional overrides, only if the derived value is not what the brand wants:
+  --brand-accent-fill:   light-dark(#3451D1, #4A66E8);   button fill per theme
+  --brand-accent-text:   light-dark(#3451D1, #A9B6F2);   link and selected text
+  --brand-accent-hover:  ...;
+  --brand-accent-active: ...;
+  --brand-accent-soft:   ...;
+  --brand-on-accent:     #FFFFFF;
+  --brand-font-sans:     "Geist";
+  --brand-font-mono:     "Geist Mono";
+  A pack may also override any system token (for example --bg or --line). */
+}
+
+/* Logo files: single-colour SVGs (any fill; only the shape is used). */
+.brand-logo{ -webkit-mask-image:url("./logo.svg"); mask-image:url("./logo.svg"); }
+.brand-mark{ -webkit-mask-image:url("./mark.svg"); mask-image:url("./mark.svg"); }

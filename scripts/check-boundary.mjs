@@ -10,8 +10,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const ALLOWED = [/^react(\/|$)/, /^react-dom(\/|$)/, /^@chakra-ui\/react$/, /^@emotion\/react$/, /^lucide-react$/, /^node:/, /^vite$/]
 // Only the kit may import the kit's packages.
 const KIT_ONLY = [/^@chakra-ui\//, /^@emotion\//, /^lucide-react$/]
-// Words of the app built on it. (A "phone" as a screen size is fine.)
-const APP_WORDS = /bridge|chatbot|bots[- ]panel|\bpip\b|phone_chatbots|seal(ed)?Call|notes_/i
+// Keep app-specific identifiers out of reusable modules.
+const APP_WORDS = /bridge|chat|bots?[-_ ]panel|\bpip\b|seal(ed)?Call|notes_/i
 
 const files = []
 const walk = (d) => {

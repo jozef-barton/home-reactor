@@ -117,7 +117,7 @@ Run `npm install --install-links ../home-reactor` in your Vite + React 19 app. I
 
 ## FAQ
 
-**Will all my cards look different?** Simple tiles, headings and groups can be converted. Complex cards go through Home Assistant’s helpers. Unsupported views stay native. [See the dashboard and card test matrix](docs/renderer.md#dashboard-compatibility).
+**Will every card work?** No guarantee. Home Reactor converts supported cards, asks Home Assistant to render complex cards and keeps unsupported views in the original panel. See the [dashboard matrix](docs/renderer.md#dashboard-compatibility) and [eight real community resource checks](docs/cards.md).
 
 **Which name goes where?** Use `home_reactor` in Home Assistant and YAML, `home-reactor` for the package, and `window.homeReactor` for extensions. Version 0.4 changes all pre-release identifiers. Back up before switching; there are no compatibility aliases.
 

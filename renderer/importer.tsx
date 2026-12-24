@@ -192,6 +192,12 @@ function SubscribedCondition({item,children}:{item:Managed;children:ReactNode}) 
   return allowed?children:null
 }
 
+// card-mod hooks the first render, including nested cards and entity rows.
+// HA can expose its factories before dashboard resources finish loading.
+function usesCardMod(value:unknown):boolean {
+  return !!value&&typeof value==='object'&&('card_mod' in value||Object.values(value).some(usesCardMod))
+}
+
 function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;panel?:boolean}) {
   const hass=useContext(NativeHass)!,{helpers,fallback}=useContext(Runtime)!
   const latest=useRef(hass),root=useRef<HTMLDivElement>(null)
@@ -220,7 +226,14 @@ function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;pan
     }
     const unavailable=()=>{if(active)setUnsupported(true)}
     setUnsupported(false)
-    helpers().then(api=>{
+    helpers().then(async api=>{
+      if(!customElements.get('card-mod')&&usesCardMod(config)){
+        // Styling is optional: an absent resource should not hide usable controls.
+        // Avoid retaining a whenDefined callback indefinitely on missing resources.
+        for(let i=0;i<30&&active&&!customElements.get('card-mod');i++){
+          await new Promise(resolve=>setTimeout(resolve,100))
+        }
+      }
       if(!active)return
       const copy=structuredClone(config)
       try {el=badge?api.createBadgeElement?.(copy):api.createCardElement(copy)}

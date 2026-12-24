@@ -3,15 +3,15 @@ import assert from 'node:assert/strict'
 // Test the production renderer with fictional configs. The host records factory
 // calls; no community card code is installed or simulated beyond that boundary.
 export async function corpus(page, go) {
-  const open = async dashboard => {
+  const open = async (dashboard, helpersAvailable = true) => {
     await go('/home')
     await page.locator('home-reactor-root main h1').waitFor()
-    await page.evaluate(config => {
+    await page.evaluate(({config, helpersAvailable}) => {
       const host = document.querySelector('home-assistant').shadowRoot.querySelector('home-assistant-main')
       const send = host.hass.connection.sendMessagePromise
       host.hass.connection.sendMessagePromise = msg => msg.type === 'lovelace/config' ? config : send(msg)
       window.created = []
-      window.loadCardHelpers = async () => ({
+      window.loadCardHelpers = !helpersAvailable ? async () => { throw Error('Unavailable') } : async () => ({
         createCardElement(card) {
           window.created.push(card)
           if (card.type === 'custom:missing-card') return document.createElement('hui-error-card')
@@ -22,7 +22,7 @@ export async function corpus(page, go) {
       })
       history.pushState(null, '', '/downstairs')
       window.dispatchEvent(new Event('location-changed'))
-    }, dashboard)
+    }, {config:dashboard, helpersAvailable})
   }
   const original = page.getByText('Original page', {exact:true})
   const fixture = cards => ({views:[{type:'masonry', cards}]})
@@ -58,6 +58,26 @@ export async function corpus(page, go) {
   })
   await page.waitForFunction(()=>window.firstCard.hass===document.querySelector('home-assistant').shadowRoot.querySelector('home-assistant-main').hass)
   assert(await native.first().evaluate(el=>el===window.firstCard&&window.created.length===8))
+
+  // An optional stylesheet resource can be absent; keep the card usable.
+  const styled = {type:'entities',show_header_toggle:false,entities:['light.kitchen'],
+    card_mod:{style:'ha-card { border-width: 3px; }'}}
+  await open(fixture([styled]))
+  await native.waitFor({timeout:6500})
+  assert.deepEqual(await page.evaluate(()=>window.created), [styled])
+
+  // Only the affected card waits. A row can request styling even when its
+  // parent does not, and the factory must still receive the original config.
+  const nested = {type:'entities',entities:[{entity:'light.kitchen',card_mod:styled.card_mod}]}
+  await open(fixture([nested, cards[0]]))
+  await native.first().waitFor()
+  assert.deepEqual(await page.evaluate(()=>window.created), [cards[0]])
+  await page.evaluate(()=>customElements.define('card-mod',class extends HTMLElement {}))
+  await native.nth(1).waitFor()
+  assert.deepEqual(await page.evaluate(()=>window.created), [cards[0],nested])
+
+  await open(fixture([cards[0]]), false)
+  await original.waitFor()
 
   await open(fixture([{type:'conditional',conditions:[{condition:'state',entity:'switch.television',state:'on'}],
     card:{type:'custom:button-card'}}]))

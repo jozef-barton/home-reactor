@@ -20,7 +20,7 @@ The loader needs same-origin module scripts. Three Geist WOFF2 files load beside
 
 Before enabling the renderer, open **Profile → Renderer** and select **Check** beside a dashboard. This requests only that dashboard's configuration through your existing session. It lists card counts and unique types by visible view, without loading card code, changing preferences or sending device commands. It counts leaf cards, not stack containers. Disabled items are skipped, gated content is not listed, and a generated or unsupported layout is marked for the original. It predicts routing, not whether a third-party resource is installed or working.
 
-These are production-bundle tests with fictional dashboard configurations and a **simulated** Home Assistant host. Native means the card configuration reached the host helper intact. It does not mean a third-party bundle, history database, map or live device was tested. See [dashboard corpus](../tests/corpus.mjs) and [interaction tests](../tests/run.mjs).
+For the separate isolated Core run using published community resources and recorder history, see [real card checks](cards.md). The table below describes production-bundle tests with fictional dashboard configurations and a **simulated** host. Here native means the card configuration reached the host helper intact. See [dashboard corpus](../tests/corpus.mjs) and [interaction tests](../tests/run.mjs).
 
 | Configuration | Observed behavior |
 | --- | --- |

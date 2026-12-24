@@ -18,7 +18,7 @@ export function editing(path:string) {
   return ['edit','edit_mode','edit_dashboard','edit_view'].some(k=>params.has(k))||
     /\/(edit|new|create|duplicate|editor)(\/|$)/.test(path)
 }
-// A local app can have a companion dashboard with the same slug. Only opt in if its
+// A local app can have a classic dashboard with the same slug. Only opt in if its
 // owner has explicitly labeled the accessible Lovelace panel as the classic version.
 export function localOriginal(h:HomeAssistant, panel:Panel){
   if(!maySee(h,panel)||!/^local_[a-z0-9_]+$/.test(panel.url_path)||panel.component_name==='lovelace')return

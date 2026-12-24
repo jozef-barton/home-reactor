@@ -37,7 +37,7 @@ export function createErrors(w: Partial<ErrorWords> = {}) {
     const s = msg.replace(/^error:\s*/i, '').replace(/'/g, APOS)
     return s.charAt(0).toUpperCase() + s.slice(1) + (/[.?…]$/.test(s) ? '' : '.')
   }
-  // what: "save the note", "add Sam to the garden chat".
+  // what: "save the view", "rename the garden light".
   function errMsg(what: string, err: unknown): string {
     // eslint-disable-next-line no-console
     console.info('could not ' + what, err)

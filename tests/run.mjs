@@ -4,7 +4,7 @@ import {existsSync,mkdirSync,readFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 const server=createServer((req,res)=>{
   const p=new URL(req.url,'http://localhost').pathname
-  const file=['/preview/sample.js','/custom_components/ui_layer/www/ui-layer.js'].includes(p)?'.'+p:'index.html'
+  const file=['/preview/sample.js','/custom_components/ui_layer/www/home-reactor.js'].includes(p)?'.'+p:'index.html'
   res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':'text/html')
   res.end(readFileSync(file))
 })

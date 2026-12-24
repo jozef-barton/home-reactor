@@ -11,7 +11,7 @@ from homeassistant.components.http import StaticPathConfig
 from homeassistant.helpers import config_validation as cv
 
 DOMAIN = "ui_layer"
-URL = "/ui_layer_static/ui-layer.js"
+URL = "/ui_layer_static/home-reactor.js"
 CONFIG_SCHEMA = vol.Schema(
     {vol.Optional(DOMAIN): vol.Any(None, {
         vol.Optional("default_for_all"): cv.boolean,
@@ -26,7 +26,7 @@ def _version(path: Path) -> str:
 
 
 async def async_setup(hass, config):
-    path = Path(__file__).parent / "www" / "ui-layer.js"
+    path = Path(__file__).parent / "www" / "home-reactor.js"
     version = await hass.async_add_executor_job(_version, path)
     await hass.http.async_register_static_paths(
         [StaticPathConfig(URL, str(path), cache_headers=False)]

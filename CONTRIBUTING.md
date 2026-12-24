@@ -1,4 +1,4 @@
-# Contributing to UI Layer
+# Contributing to Home Reactor
 
 A useful first contribution can be a small fix, a reproducible dashboard import case, a keyboard improvement or a page you use often.
 

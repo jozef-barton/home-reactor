@@ -136,7 +136,7 @@ function start(){
       if(!fonts&&(prefs.enabled||['config','profile'].includes(panel.component_name)||location.search.includes('ui_layer=settings'))){
         fonts=true
         for(const [weight,src] of [['400',regular],['500',medium],['600',semibold]]){
-          const face=new FontFace('UI Layer Geist','url('+src+')',{weight,display:'swap'})
+          const face=new FontFace('Home Reactor Geist','url('+src+')',{weight,display:'swap'})
           document.fonts.add(face)
         }
       }

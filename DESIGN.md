@@ -1,4 +1,4 @@
-# UI Layer
+# Home Reactor
 
 Use the neutral pack and the supplied design system. The renderer runs in a shadow root. The host selector replaces the document root for tokens and system theme. The independent component kit remains available for panels with their own document.
 

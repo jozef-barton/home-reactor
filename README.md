@@ -1,11 +1,11 @@
-# UI Layer for Home Assistant
+# Home Reactor for Home Assistant
 
 A local custom integration that lets you replace existing Home Assistant pages with React. Every account starts with React navigation and compatible migrated views. Existing dashboard configurations and access permissions stay intact. Nothing is written to your dashboard configuration.
 
 ## Install or remove
 
 1. Back up Home Assistant and copy the entire `custom_components/ui_layer` directory under `/config/custom_components/`. The built module is included. No Node installation on the host is required.
-2. Restart Core once so it discovers the integration. Choose **Settings → Devices & services → Add integration → UI Layer**. Alternatively, before restarting, add the YAML configuration below and omit the integration setup screen.
+2. Restart Core once so it discovers the integration. Choose **Settings → Devices & services → Add integration → Home Reactor**. Alternatively, before restarting, add the YAML configuration below and omit the integration setup screen.
 3. Refresh your browser. Open **Settings → Renderer** or **Profile → Renderer** to choose **Auto**, **Light** or **Dark**, or turn off **Use React renderer**. Expand a dashboard to change individual views. Preferences are stored locally per signed-in user. A new browser has its own preferences.
 
 ~~~yaml
@@ -66,4 +66,4 @@ For a first contribution, follow [CONTRIBUTING.md](CONTRIBUTING.md). You can use
 
 Run `npm run build` and `npm test`. The tests use local Chrome or Chromium through Playwright. Set CHROME to the browser executable if necessary. They exercise the production file at three widths in two themes, card fallback, user changes, linked pages, navigation and recovery. The optional Chakra component kit is separate from the React shell bundle.
 
-This is a private release candidate. Before public distribution, choose an open-source license and final name, update the manifest documentation URL and code owners, and test clean installation and upgrades against supported Home Assistant versions. The bundled libraries and fonts have separate notices in the integration directory.
+This is a private release candidate. Before public distribution, choose an open-source license, update the manifest documentation URL and code owners, and test clean installation and upgrades against supported Home Assistant versions. The bundled libraries and fonts have separate notices in the integration directory.

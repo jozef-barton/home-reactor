@@ -63,7 +63,7 @@ export function registerPage(recipe: Recipe) {
 export const Context = createContext<PageProps|null>(null)
 export function usePage() {
   const p = useContext(Context)
-  if (!p) throw Error('Page outside UI Layer')
+  if (!p) throw Error('Page outside Home Reactor')
   return p
 }
 export const useEntity = (id:string) => usePage().hass.states[id]

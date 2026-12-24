@@ -1,6 +1,6 @@
 {
   "domain": "ui_layer",
-  "name": "UI Layer",
+  "name": "Home Reactor",
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["frontend", "http"],

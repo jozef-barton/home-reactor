@@ -87,5 +87,5 @@ main.hass={
 main.addEventListener('hass-show-notifications',()=>window.calls.push('notifications'))
 main.addEventListener('hass-more-info',e=>window.calls.push(e.detail.entityId))
 if(import.meta.env?.DEV)await import('/renderer/host.tsx?default=all')
-else await import('/custom_components/ui_layer/www/ui-layer.js?default=all')
+else await import('/custom_components/ui_layer/www/home-reactor.js?default=all')
 

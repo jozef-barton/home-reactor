@@ -1,4 +1,4 @@
-// The layer's boundary (ui-layer-standalone-plan.md, section 2): nothing under ui-layer/ may import from outside it
+// The layer's boundary (ui-layer-standalone-plan.md, section 2): nothing under home-reactor/ may import from outside it
 // except its declared packages, and nothing in it may know about any app built on it (the Bots panel is one). Run
 // by `npm run check` here and by the Bots panel's build. Exit code 1 on any breach.
 import { readFileSync, readdirSync, statSync } from 'node:fs'

@@ -13,5 +13,5 @@ class UILayerFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if self.hass.data.get(DOMAIN, {}).get("yaml"):
             return self.async_abort(reason="yaml")
         if user_input is not None:
-            return self.async_create_entry(title="UI Layer", data={})
+            return self.async_create_entry(title="Home Reactor", data={})
         return self.async_show_form(step_id="user")

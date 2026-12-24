@@ -5,7 +5,7 @@ about: Describe a reproducible page or dashboard issue
 
 ### Where it happened
 
-Home Assistant version, UI Layer version, browser, screen width, user role and affected page
+Home Assistant version, Home Reactor version, browser, screen width, user role and affected page
 
 ### How to reproduce
 

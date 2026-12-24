@@ -1,7 +1,7 @@
 @import '../design-system/tokens.css';
 @import '../design-system/brand/active.css';
 
-:host{--brand-font-sans:"UI Layer Geist";--gap:20px;--pad:20px;--row:12px;--hit:36px;--safe:env(safe-area-inset-top,0px);font:400 14px/20px var(--sans);text-align:start;color:var(--ink);letter-spacing:normal;text-transform:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+:host{--brand-font-sans:"Home Reactor Geist";--gap:20px;--pad:20px;--row:12px;--hit:36px;--safe:env(safe-area-inset-top,0px);font:400 14px/20px var(--sans);text-align:start;color:var(--ink);letter-spacing:normal;text-transform:none;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
 :host([data-density=compact]){--gap:14px;--pad:14px;--row:7px}
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}

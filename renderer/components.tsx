@@ -26,6 +26,7 @@ export function Dialog({title,children,close,drawer=false}:{title:string;childre
   useEffect(()=>{
     const el=ref.current!
     el.showModal()
+    el.querySelector<HTMLElement>('[data-initial-focus]')?.focus()
     return ()=>el.close()
   },[])
   return <dialog ref={ref} aria-label={title} className={drawer?'drawer':''} onCancel={close} onClick={ev=>{if(ev.target===ref.current)close()}}>
@@ -36,7 +37,7 @@ export function Switch({label,value,onChange,disabled=false}:{label:string;value
   return <button className="switch" role="switch" aria-checked={value} aria-label={label} onClick={onChange} disabled={disabled}><span/></button>
 }
 export function Search({value,onChange,label,focus=false}:{value:string;onChange:(s:string)=>void;label:string;focus?:boolean}){
-  return <label className="search"><Magnifier/><input type="search" autoFocus={focus} value={value} aria-label={label} placeholder={label} onChange={e=>onChange(e.target.value)} /></label>
+  return <label className="search"><Magnifier/><input type="search" data-initial-focus={focus||undefined} value={value} aria-label={label} placeholder={label} onChange={e=>onChange(e.target.value)} /></label>
 }
 export function Segments({values,current,choose,label}:{values:string[];current:string;choose:(v:string)=>void;label:string}){
   return <div className="segments" role="group" aria-label={label}>{values.map(v=><button key={v} aria-pressed={current===v} onClick={()=>choose(v)}>{v}</button>)}</div>

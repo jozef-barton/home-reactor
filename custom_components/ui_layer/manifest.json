@@ -4,7 +4,8 @@
   "codeowners": [],
   "config_flow": true,
   "dependencies": ["frontend", "http"],
-  "documentation": "https://www.home-assistant.io/integrations/frontend/",
+  "documentation": "https://github.com/jozef-barton/home-reactor",
+  "issue_tracker": "https://github.com/jozef-barton/home-reactor/issues",
   "integration_type": "service",
   "iot_class": "local_push",
   "version": "0.3.0"

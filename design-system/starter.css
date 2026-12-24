@@ -1,0 +1,25 @@
+/* Opt-in page layout. Tokens set the document color scheme; layout stays local. */
+@import "./tokens.css";
+
+.hr-page {
+  background: var(--bg);
+  color: var(--ink);
+  font: 1rem/1.5 var(--sans);
+  padding: clamp(1rem, 3vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.hr-page :is(h1, h2) { margin: 0 0 .5rem; line-height: 1.25; }
+.hr-page h1 { font-size: 1.5rem; margin-bottom: 1rem; }
+.hr-page h2 { font-size: 1.125rem; }
+.hr-page .hr-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: 1rem;
+}
+.hr-page .hr-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  padding: 1.25rem;
+  min-width: 0;
+}

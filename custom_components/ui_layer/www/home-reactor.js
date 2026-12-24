@@ -11120,7 +11120,7 @@ function Fr({ title: e, children: t, close: n, drawer: r = !1 }) {
 	let i = (0, v.useRef)(null);
 	return (0, v.useEffect)(() => {
 		let e = i.current;
-		return e.showModal(), () => e.close();
+		return e.showModal(), e.querySelector("[data-initial-focus]")?.focus(), () => e.close();
 	}, []), /* @__PURE__ */ (0, k.jsx)("dialog", {
 		ref: i,
 		"aria-label": e,
@@ -11159,7 +11159,7 @@ function Lr({ value: e, onChange: t, label: n, focus: r = !1 }) {
 		className: "search",
 		children: [/* @__PURE__ */ (0, k.jsx)(xn, {}), /* @__PURE__ */ (0, k.jsx)("input", {
 			type: "search",
-			autoFocus: r,
+			"data-initial-focus": r || void 0,
 			value: e,
 			"aria-label": n,
 			placeholder: n,

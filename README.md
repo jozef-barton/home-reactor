@@ -1,69 +1,92 @@
-# Home Reactor for Home Assistant
+# Home Reactor
 
-A local custom integration that lets you replace existing Home Assistant pages with React. Every account starts with React navigation and compatible migrated views. Existing dashboard configurations and access permissions stay intact. Nothing is written to your dashboard configuration.
+**Give an existing Home Assistant page a React view. Keep the original one click away.**
 
-## Install or remove
+[![Build with Vite 8](https://img.shields.io/badge/build-Vite_8-646cff)](.github/workflows/check.yml)
+[![Tests with Playwright](https://img.shields.io/badge/tests-Playwright-18794e)](tests/run.mjs)
+[![MIT license](https://img.shields.io/badge/license-MIT-3451d1)](LICENSE)
 
-1. Back up Home Assistant and copy the entire `custom_components/ui_layer` directory under `/config/custom_components/`. The built module is included. No Node installation on the host is required.
-2. Restart Core once so it discovers the integration. Choose **Settings → Devices & services → Add integration → Home Reactor**. Alternatively, before restarting, add the YAML configuration below and omit the integration setup screen.
-3. Refresh your browser. Open **Settings → Renderer** or **Profile → Renderer** to choose **Auto**, **Light** or **Dark**, or turn off **Use React renderer**. Expand a dashboard to change individual views. Preferences are stored locally per signed-in user. A new browser has its own preferences.
+![The fictional Willow House dashboard on a light desktop and a dark phone](docs/preview.png)
 
-~~~yaml
-ui_layer:
-  default_for_all: true
-~~~
+Home Reactor is a community integration. It reads the current dashboard through your signed-in browser, renders supported views and leaves the saved dashboard intact. On a real installation, controls still operate real devices.
 
-Both the setup screen and an empty YAML entry enable React by default for every account. Choose `default_for_all: false` for an opt-in rollout. Legacy sites with an explicit `default_for_admins` and no `default_for_all` keep their old policy. Saved opt-outs and per-view choices take precedence.
+## One-minute quickstart
 
-Use **Open original** on a redesigned page to visit Home Assistant’s version. For emergency recovery, load `/config?ui_layer=off` directly in a fresh tab. When that parameter is present at startup the module does nothing for the lifetime of the tab. To remove the integration, remove its config entry or its YAML key, restart and refresh. Remove the directory after disabling it.
+Try the fictional home first. You need Git, Node.js 24 or 26 and npm. No Home Assistant server or credentials required.
 
-## What changes
+```sh
+git clone https://github.com/jozef-barton/home-reactor.git
+cd home-reactor
+npm ci
+npm run dev
+```
 
-* The shell provides navigation, quick search, notifications, appearance, density and a page list. Search includes device names and panel titles. Desktop has a collapsible sidebar. Narrow screens use a drawer.
-* Home, areas, lighting, climate, security, maintenance, sensors, activity, calendars, tasks and settings use live data. Admins can browse devices, integrations, areas, system information, updates, repairs, dashboards, apps, backups, tags, blueprints and voice assistants. Some screens provide a summary with a link to the full native workflow. Examples include media browsing, location maps, account management, energy analysis and automation editing.
-* The importer reads the active dashboard via the signed-in browser's connection. It converts plain headings, tiles, entities and simple groups. Complex actions, custom cards and formatting use Home Assistant card helpers. Panel and section layouts can include badges, headers, footers and visibility rules. Generated strategies, unsupported structures and views with unavailable visibility helpers stay with Home Assistant. Core editing screens retain their built-in workflow. For original custom and ingress panels, turning a page off restores the native navigation around it.
-* The host uses Home Assistant’s current frontend layout and shadow DOM. It does not replace Core files. Future frontend releases may change the layout. Missing host elements leave the original interface available. Always test on a secondary browser after an update.
-* Native dialogs and panels follow the Home Assistant theme. The renderer’s theme setting changes its own surfaces. Embedded same-origin panels can follow the effective theme with `window.parent.uiLayer?.theme?.()` and the `ui-layer-change` event. This version has English copy. The browser must support CSS light-dark(), dialog and shadow DOM.
+Open the local URL printed by Vite. Toggle **Living room lights**, press **Ctrl+K** or **⌘K** to search, then open **Downstairs → Kitchen**. Choose **Open original** to see the simulated native panel.
 
-## Write a page
+## Install in Home Assistant
 
-Run `npm ci` and `npm run dev` on a development machine. The preview contains fictional entities only. Add `import '../examples/garden'` to `renderer/pages.ts` and open Lights for the example. The route must already exist for the signed-in account.
+1. Back up your configuration. Copy [the entire `ui_layer` folder](custom_components/ui_layer) to `/config/custom_components/ui_layer/`. The built JavaScript is included.
+2. **Choose one** setup method. For an opt-in trial, add this to `configuration.yaml` before restarting:
 
-~~~tsx
-import {registerPage, type PageProps} from './api'
+   ```yaml
+   ui_layer:
+     default_for_all: false
+   ```
 
-function MyHome({hass,original}:PageProps) {
-  const count = Object.values(hass.states).filter(
-    e => e.entity_id.startsWith('light.') && e.state === 'on'
-  ).length
-  return <section className="card">
-    <h1>Lights on · {count}</h1>
-    <button className="outline" onClick={original}>Open original</button>
-  </section>
+   To start enabled for **every account**, skip YAML, restart Core and choose **Settings → Devices & services → Add integration → Home Reactor**.
+3. Restart Core if you used YAML. Refresh your browser. In **Profile → Renderer**, turn on **Use React renderer**. Choose Auto, Light or Dark and expand a dashboard to switch individual views.
+
+**Need the native interface?** Open `/config?ui_layer=off` directly in a new tab. [Recovery, removal and upgrade notes](docs/renderer.md#rollout-and-recovery)
+
+## Replace one page
+
+Add this line to `renderer/pages.ts` and reload **Lights** in the preview:
+
+```ts
+import '../examples/garden'
+```
+
+The [Garden example](examples/garden.tsx) filters the current account’s lights and uses the built-in controls. Remove the import to undo it. For your own view, follow the [page recipe and extension API](docs/renderer.md#write-a-page). Rebuild before copying changes to Home Assistant.
+
+## Adopt it in your app
+
+For a CSS-only start, copy [starter.css](design-system/starter.css) and [tokens.css](design-system/tokens.css) together and link `starter.css`. [Open the HTML example](examples/starter.html) locally to try it without React.
+
+For a Vite + React 19 app beside this clone, run `npm install --install-links ../home-reactor` in the app. The package exports TypeScript source, an optional [Chakra kit](src/kit/index.ts) and CSS. It is not published to npm. The Home Assistant renderer is separate.
+
+```tsx
+import { plural } from 'home-reactor'
+import 'home-reactor/design-system/starter.css'
+
+export default function Workshop() {
+  return <main className="hr-page">
+    <h1>Workshop</h1>
+    <div className="hr-grid">
+      <section className="hr-card"><h2>Lighting</h2>{plural(2, 'light')} on</section>
+      <section className="hr-card"><h2>Temperature</h2>21 °C</section>
+    </div>
+  </main>
 }
-registerPage({path:'/home',title:'Home',render:MyHome})
-~~~
+```
 
-The plugin exposes `window.uiLayer` with React, registerPage, useEntity and usePage. A trusted same-origin module can also listen for `ui-layer-ready` and call registerPage. The return value unregisters the override. The host supplies the live hass object, panel, path, title, navigate, moreInfo and original. Never distribute entity IDs, user identifiers, private URLs, access tokens or private state in a public bundle. Treat extension code as trusted code with the same capabilities as the active browser user. The shadow root separates styles and provides no security boundary.
+The grid stacks on narrow screens. The stylesheet sets document-wide tokens and follows the OS color scheme. Set `data-theme="light"` or `"dark"` on `<html>` to override it.
 
-Custom panels that redesign another dashboard can declare `config.ui_layer` with a source path and view aliases. For example, a panel at /modern can set the following metadata.
+## FAQ
 
-~~~json
-{"source":"/downstairs","views":[{"tab":"room","path":"living","title":"Living room"}]}
-~~~
+**Will all my cards look different?** Simple tiles, headings and groups can be converted. Complex cards go through Home Assistant’s helpers. Unsupported views stay native. [Compatibility details](docs/renderer.md#what-changes)
 
-When both pages are available to the current user, /downstairs/living opens /modern?tab=room with the renderer enabled. Turning that view off returns to its original. The source must be a Lovelace panel.
+**Why `ui_layer`?** That’s the original integration ID. Keeping it preserves YAML, page links, browser preferences and the `window.uiLayer` API. Preferences are per account and browser.
 
-For a local app with a classic Lovelace counterpart, use matching slugs such as `local_garden_tools` and `garden-tools`. Give the Lovelace dashboard a title ending with `(classic)`. Both must be available to the current account. Switching off the app in Renderer then opens the classic dashboard instead. Explicit links into the app with query parameters still reach the requested app workflow.
+**What’s tested?** The sample runs in Chromium at 390, 820 and 1440 px in both themes. It exercises navigation, account changes, permissions and recovery against a simulated host. This is not a compatibility guarantee for a particular Core version. The interface is English and uses modern CSS `light-dark()`, native dialogs and shadow DOM.
 
-## Personal dashboards
+## Security
 
-An optional panel provider can set `config.ui_layer.provider` to a read-only WebSocket command named `<integration>/ui_layer_pages`. The response is keyed by the custom panel's existing URL slug. For each allowed dashboard, return `title`, `source`, `views` (same structure as above) and optionally `primary: true`. Register the personal panel without a native sidebar label. Enforce access both at the navigation endpoint and every time the page's data is read. Never send user lists, private configuration values, or another user's records in the public panel metadata. The community build ships with sample data only. Household-specific companion applications and credentials are separate.
+Only load trusted pages and custom cards. They run with the signed-in browser’s privileges. Enforce access on the server. Strict content security policies may block injected styles or embedded fonts. Keep private dashboard exports, credentials and real screenshots out of issues and bundles.
 
-For a first contribution, follow [CONTRIBUTING.md](CONTRIBUTING.md). You can use the fictional preview without a Home Assistant server.
+## Contribute
 
-## Verify a release
+Run `npm run build` then `npm test`. Use Chrome or Chromium, or install the Playwright browser with `npx playwright install chromium`. See [Contributing](CONTRIBUTING.md) and the [release checks](docs/renderer.md#verify-a-release).
 
-Run `npm run build` and `npm test`. The tests use local Chrome or Chromium through Playwright. Set CHROME to the browser executable if necessary. They exercise the production file at three widths in two themes, card fallback, user changes, linked pages, navigation and recovery. The optional Chakra component kit is separate from the React shell bundle.
+## License
 
-This is a private release candidate. Before public distribution, choose an open-source license, update the manifest documentation URL and code owners, and test clean installation and upgrades against supported Home Assistant versions. The bundled libraries and fonts have separate notices in the integration directory.
+[MIT](LICENSE). Bundled dependencies and fonts retain their [third-party notices](custom_components/ui_layer/THIRD_PARTY_NOTICES.txt).

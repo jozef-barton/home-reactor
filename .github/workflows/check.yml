@@ -15,4 +15,10 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run build
+      - name: Check the included renderer matches the build
+        run: |
+          if [ -n "$(git status --porcelain -- custom_components/ui_layer/www)" ]; then
+            echo "Run npm run build and commit the updated renderer."
+            exit 1
+          fi
       - run: npm test

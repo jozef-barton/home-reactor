@@ -2,10 +2,17 @@ import {chromium} from 'playwright'
 import {createServer} from 'node:http'
 import {existsSync,mkdirSync,readFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
+const assets=new Map([
+  ['/preview/sample.js','text/javascript'],
+  ['/custom_components/ui_layer/www/home-reactor.js','text/javascript'],
+  ['/examples/starter.html','text/html'],
+  ['/design-system/starter.css','text/css'],
+  ['/design-system/tokens.css','text/css'],
+])
 const server=createServer((req,res)=>{
   const p=new URL(req.url,'http://localhost').pathname
-  const file=['/preview/sample.js','/custom_components/ui_layer/www/home-reactor.js'].includes(p)?'.'+p:'index.html'
-  res.setHeader('Content-Type',file.endsWith('.js')?'text/javascript':'text/html')
+  const file=assets.has(p)?'.'+p:'index.html'
+  res.setHeader('Content-Type',(assets.get(p)||'text/html')+'; charset=utf-8')
   res.end(readFileSync(file))
 })
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
@@ -23,6 +30,19 @@ const button=name=>page.getByRole('button',{name,exact:true})
 const toggle=name=>page.getByRole('switch',{name,exact:true})
 const see=async s=>page.getByText(s,{exact:true}).first().waitFor({state:'visible'})
 try{
+ await page.goto(base+'/examples/starter.html')
+ for(const [width,scheme] of [[390,'dark'],[1440,'light']]){
+   await page.setViewportSize({width,height:844})
+   await page.emulateMedia({colorScheme:scheme})
+   const layout=await page.evaluate(()=>{
+     const [a,b]=document.querySelectorAll('.hr-card')
+     return [a.offsetTop===b.offsetTop,document.documentElement.scrollWidth<=innerWidth,getComputedStyle(a).backgroundColor]
+   })
+   assert.deepEqual(layout,[width===1440,true,scheme==='dark'?'rgb(18, 18, 20)':'rgb(255, 255, 255)'])
+ }
+ await page.evaluate(()=>document.documentElement.dataset.theme='dark')
+ assert.equal(await page.locator('.hr-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(18, 18, 20)')
+ console.log('Passed CSS starter layout, system theme and explicit override')
  if(!process.argv.includes('--quick'))for(const width of [1440,820,390])for(const theme of ['light','dark']){
    await page.setViewportSize({width,height:width===1440?960:width===820?1180:844})
    for(const path of ['/home','/downstairs','/config','/config?ui_layer=settings','/history','/todo','/calendar','/config/devices/dashboard','/config/integrations/dashboard','/config/areas/dashboard','/config/updates','/config/repairs','/config/info','/config/system','/config/lovelace/dashboards','/config/apps','/config/backup','/config/tags','/config/blueprint','/config/voice-assistants']){
@@ -39,6 +59,15 @@ try{
  }
  await page.setViewportSize({width:390,height:844})
  await go('/home')
+ await page.keyboard.press('Control+k')
+ const search=page.getByRole('searchbox',{name:'Find a page or device'})
+ await search.waitFor()
+ await page.keyboard.type('kitchen')
+ assert.equal(await search.inputValue(),'kitchen')
+ // Native search fields consume Escape to clear a non-empty value.
+ await search.clear()
+ await page.keyboard.press('Escape')
+ await search.waitFor({state:'hidden'})
  await toggle('Living room lights').click()
  await page.waitForFunction(()=>window.calls.some(c=>c[1]==='turn_off'))
  await button('Open navigation').click()

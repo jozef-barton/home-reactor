@@ -10,7 +10,11 @@
     "./vite": "./scripts/token-fallback.mjs",
     "./design-system/*": "./design-system/*"
   },
-  "files": ["src", "design-system", "scripts"],
+  "files": [
+    "src",
+    "design-system",
+    "scripts"
+  ],
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "check": "node scripts/check-boundary.mjs && tsc --noEmit",
@@ -27,7 +31,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "playwright": "1.62.1",
     "typescript": "5.9.3",

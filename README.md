@@ -10,6 +10,14 @@
 
 Home Reactor is a community integration. It reads the current dashboard through your signed-in browser, renders supported views and leaves the saved dashboard intact. On a real installation, controls still operate real devices.
 
+## How is this different from HAKit?
+
+HAKit is an excellent React toolkit for developers creating custom Home Assistant interfaces - choose it when you want to design a new React application. home-reactor takes a different starting point: the Home Assistant dashboard you already have. It brings a React rendering to your existing views, lets you try it on your own account, and keeps the original one click away.
+
+Tunet and Glance offer polished alternative dashboards you configure anew. Dashboard Studio lets you author JSX dashboards inside Home Assistant and import existing dashboards into its editor and preview.
+
+Home Reactor is designed for everyday use alongside native panels, including chatbot panels. Try a view in your signed-in session, switch back with **Open original**, or use the [recovery link](#install-in-home-assistant) if the renderer won't start. For a new page, the [CSS starter](#adopt-it-in-your-app) needs no build.
+
 ## One-minute quickstart
 
 Try the fictional home first. You need Git, Node.js 24 or 26 and npm. No Home Assistant server or credentials required.
@@ -90,6 +98,8 @@ These Core/frontend pairs passed isolated Python 3.14 startup checks with empty 
 | 2026.12.2 | 20261125.5 | Passed |
 | 2026.11.3 | 20261028.8 | Passed |
 | 2026.10.4 | 20260930.5 | Passed |
+
+On Home Assistant Green with Core 2026.12.2 and frontend 20261125.5, a signed-in upgrade check covered existing dashboard navigation, two custom panels, saved browser choices and the native recovery URL. The installation used explicit `default_for_all: true` and a site-specific migration of earlier browser choices. The distributed component does not migrate pre-release keys.
 
 The browser suite uses a simulated host at 390, 820 and 1440 px in light and dark. CI targets Chromium, Firefox and WebKit. WebKit is not a physical Safari test. The English interface needs CSS `light-dark()`, constructable stylesheets, native dialogs and shadow DOM.
 

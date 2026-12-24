@@ -57,7 +57,15 @@ import '../examples/garden'
 
 The [Garden example](examples/garden.tsx) filters the current account’s lights and uses the built-in controls. Remove the import to undo it. For your own view, follow the [page recipe and extension API](docs/renderer.md#write-a-page). Rebuild before copying changes to Home Assistant.
 
-Using a coding agent? Point it at the [Home Reactor skill](skills/home-reactor/SKILL.md) or copy `skills/home-reactor` to its skills directory. It works against the fictional preview and needs no access to your home.
+## Customize with an AI assistant
+
+Point a coding assistant at [SKILL.md](skills/home-reactor/SKILL.md), or copy the entire `skills/home-reactor/` directory, including `assets/`, into your assistant's skills directory. Both Full and Lite include it at `node_modules/home-reactor/skills/home-reactor/`. Vanilla users can use the checkout directly.
+
+Try asking: **“Use the Home Reactor skill to make a no-build workshop page with a theme selector and a temperature reading. Show what happens when the sensor goes offline.”** Or: **“Try the Garden override on Lights in the fictional preview. Check it as a member and confirm I can get back to the original.”**
+
+The skill guides local edits and testing. It includes copyable Vanilla, Lite and Full templates. It does not connect to your home. A live MCP server could query a connected installation, but opt-in and view choices belong to each signed-in browser. The skill helps customize all three tiers without a new service, credentials or browser connection.
+
+To verify the recipes in a checkout, run `npm ci`, `npx playwright install chromium` and `npm run test:skill`. This checks the Garden override, opens the vanilla template offline, and builds and opens both React templates from fresh package installs.
 
 ## Adopt it in your app
 

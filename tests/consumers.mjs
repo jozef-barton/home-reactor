@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright'
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
@@ -32,26 +33,39 @@ try {
       assert.equal(modules.some(m => m.includes('node_modules/' + prefix)), tier === 'full', prefix)
     }
     if (tier === 'base') continue
+    const installedRoot = join(dir, 'node_modules/home-reactor')
+    const skill = join(installedRoot, 'skills/home-reactor')
+    for (const file of ['SKILL.md', 'assets/lite.jsx', 'assets/full.jsx', 'assets/vanilla.html']) {
+      assert.deepEqual(readFileSync(join(skill, file)), readFileSync(join('skills/home-reactor', file)))
+    }
+    if (tier === 'full') {
+      const small = join(temp, 'vanilla')
+      mkdirSync(small)
+      copyFileSync(join(skill, 'assets/vanilla.html'), join(small, 'index.html'))
+      for (const file of ['starter.css', 'tokens.css']) {
+        copyFileSync(join(installedRoot, 'design-system', file), join(small, file))
+      }
+      copyFileSync(join(installedRoot, 'src/vanilla.js'), join(small, 'vanilla.js'))
+      const offline = await browser.newPage({ offline: true, viewport: {width: 390, height: 844} })
+      offline.setDefaultTimeout(6000)
+      await offline.goto(pathToFileURL(join(small, 'index.html')).href)
+      await offline.getByLabel('Theme').selectOption('dark')
+      assert.equal(await offline.locator('.hr-grid').evaluate(el => getComputedStyle(el).display), 'grid')
+      const state = offline.locator('hr-state').last()
+      assert.equal(await state.textContent(), 'Unavailable')
+      await state.evaluate(el => { el.hass = { states: { 'sensor.workshop': {state:'21'} } } })
+      assert.equal(await state.textContent(), '21')
+      await state.evaluate(el => { el.hass = { connected: false } })
+      assert.equal(await state.textContent(), 'Unavailable')
+      await offline.close()
+      console.log('Vanilla skill template passed offline with host updates and disconnect')
+    }
     writeFileSync(join(dir, 'index.html'), '<div id="app"></div><script type="module" src="/main.jsx"></script>')
-    const content = tier === 'lite' ? `
-      import { Page, Grid, Card, Toggle } from 'home-reactor/lite'
-      function App() {
-        const [on, setOn] = React.useState(false)
-        return <Page title="Workshop"><Grid><Card title="Lights">
-          <Toggle label="Desk lamp" checked={on} onChange={setOn} />
-          <output>{plural(Number(on), 'light')}</output>
-        </Card></Grid></Page>
-      }` : `
-      import { KitProvider, Section } from 'home-reactor/kit'
-      function App() {
-        return <KitProvider><Section title="Lights">{plural(2, 'light')}</Section></KitProvider>
-      }`
+    copyFileSync(join(skill, `assets/${tier}.jsx`), join(dir, 'App.jsx'))
     writeFileSync(join(dir, 'main.jsx'), `
       import React from 'react'
       import { createRoot } from 'react-dom/client'
-      import { plural } from 'home-reactor'
-      import 'home-reactor/design-system/starter.css'
-      ${content}
+      import App from './App.jsx'
       createRoot(document.querySelector('#app')).render(<App />)`)
     run(dir, 'node_modules/vite/bin/vite.js', 'build', '--logLevel', 'error')
     const page = await browser.newPage()
@@ -67,11 +81,12 @@ try {
     await page.getByRole('heading', { name: 'Lights' }).waitFor()
     if (tier === 'lite') {
       assert.equal(await page.locator('.hr-grid').evaluate(el => getComputedStyle(el).display), 'grid')
-      await page.getByRole('checkbox', { name: 'Desk lamp' }).check()
+      await page.getByRole('checkbox', { name: 'Desk lamp' }).press('Space')
       await page.getByText('1 light', { exact: true }).waitFor()
     } else await page.getByText('2 lights', { exact: true }).waitFor()
     assert.deepEqual(errors, [])
     await page.close()
+    console.log(`${tier} skill template built and rendered from installed package`)
   }
   console.log('Installed packages including Vite/React:', counts)
   assert.equal(counts.lite, counts.base + 1)

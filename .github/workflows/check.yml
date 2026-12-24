@@ -27,7 +27,7 @@ jobs:
           fi
       - run: npx playwright install --with-deps ${{ matrix.browser }}
       - if: matrix.browser == 'chromium'
-        run: npm run test:consumers
+        run: npm run test:skill
       - run: npm test
         env:
           BROWSER: ${{ matrix.browser }}

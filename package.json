@@ -24,6 +24,7 @@
     "build": "npm run check && vite build",
     "pack:lite": "node scripts/pack-lite.mjs",
     "test:consumers": "node tests/consumers.mjs",
+    "test:skill": "node tests/skill.mjs && npm run test:consumers",
     "test": "node tests/run.mjs"
   },
   "dependencies": {

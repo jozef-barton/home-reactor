@@ -19,7 +19,7 @@ try {
     peerDependencies: { react: '^19.0.0' }
   }
   writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
-  for (const file of ['LICENSE', 'src/index.ts', 'src/core', 'src/lite.ts',
+  for (const file of ['LICENSE', 'src/index.ts', 'src/core', 'src/lite.ts', 'skills/home-reactor',
     'design-system/starter.css', 'design-system/tokens.css']) {
     cpSync(file, join(dir, file), { recursive: true })
   }

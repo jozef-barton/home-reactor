@@ -63,24 +63,31 @@ Using a coding agent? Point it at the [Home Reactor skill](skills/home-reactor/S
 
 For a CSS-only start, copy [starter.css](design-system/starter.css) and [tokens.css](design-system/tokens.css) together and link `starter.css`. [Open the HTML example](examples/starter.html) locally to try it without React.
 
-For a Vite + React 19 app beside this clone, run `npm install --install-links ../home-reactor` in the app. The package exports TypeScript source, an optional [Chakra kit](src/kit/index.ts) and CSS. It is not published to npm. The Home Assistant renderer is separate.
+### Medium · React Lite
+
+For Vite + React 19, run `npm run pack:lite` in this checkout (Node and npm only). In a neighboring app, install `npm install ../home-reactor/home-reactor-0.4.0-lite.0.tgz`. This private archive contains the core helpers, plain React components and starter styles. It uses your app's React and needs no UI provider.
 
 ```tsx
-import { plural } from 'home-reactor'
+import { useState } from 'react'
+import { Page, Grid, Card, Toggle } from 'home-reactor/lite'
 import 'home-reactor/design-system/starter.css'
 
 export default function Workshop() {
-  return <main className="hr-page">
-    <h1>Workshop</h1>
-    <div className="hr-grid">
-      <section className="hr-card"><h2>Lighting</h2>{plural(2, 'light')} on</section>
-      <section className="hr-card"><h2>Temperature</h2>21 °C</section>
-    </div>
-  </main>
+  const [on, setOn] = useState(false)
+  return <Page title="Workshop"><Grid>
+    <Card title="Lighting"><Toggle label="Demo lamp" checked={on} onChange={setOn} /></Card>
+    <Card title="Temperature">21 °C</Card>
+  </Grid></Page>
 }
 ```
 
 The grid stacks on narrow screens. The stylesheet sets document-wide tokens and follows the OS color scheme. Set `data-theme="light"` or `"dark"` on `<html>` to override it.
+
+### Large · Full React kit
+
+Run `npm install --install-links ../home-reactor` in your Vite + React 19 app. Import helpers from `home-reactor` and `KitProvider`, `Section`, pickers, toasts and more from [home-reactor/kit](src/kit/index.ts). The full install also exposes `home-reactor/lite`. Changing an import does **not** remove installed dependencies: choose the Lite archive for a smaller install. Both packages ship source for a bundler and are not published to npm.
+
+`npm run test:consumers` packs both variants, installs them in clean apps, builds them and opens both in Chromium. On Windows with Vite 8.4.6 and React/React DOM 19.3.1, npm installed 19 packages for the base app, 20 with Lite and 175 with Full. Counts include the app's toolchain and vary by platform. Lite added only Home Reactor; Full included Chakra, Emotion, icons and fonts.
 
 ## FAQ
 

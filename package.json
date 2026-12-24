@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./check-boundary": "./scripts/check-boundary.mjs",
     "./kit": "./src/kit/index.ts",
+    "./lite": "./src/lite.ts",
     "./vite": "./scripts/token-fallback.mjs",
     "./design-system/*": "./design-system/*"
   },
@@ -20,6 +21,8 @@
     "dev": "vite --host 127.0.0.1",
     "check": "node scripts/check-boundary.mjs && tsc --noEmit",
     "build": "npm run check && vite build",
+    "pack:lite": "node scripts/pack-lite.mjs",
+    "test:consumers": "node tests/consumers.mjs",
     "test": "node tests/run.mjs"
   },
   "dependencies": {

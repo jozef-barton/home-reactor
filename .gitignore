@@ -5,3 +5,4 @@ shots/
 test-results/
 *.local
 .env*
+/home-reactor-*.tgz

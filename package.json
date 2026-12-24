@@ -8,6 +8,7 @@
     "./check-boundary": "./scripts/check-boundary.mjs",
     "./kit": "./src/kit/index.ts",
     "./lite": "./src/lite.ts",
+    "./vanilla": "./src/vanilla.js",
     "./vite": "./scripts/token-fallback.mjs",
     "./design-system/*": "./design-system/*"
   },

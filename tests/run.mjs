@@ -8,6 +8,8 @@ const assets=new Map([
   ['/node_modules/axe-core/axe.min.js','text/javascript'],
   ['/custom_components/home_reactor/www/home-reactor.js','text/javascript'],
   ['/examples/starter.html','text/html'],
+  ['/examples/vanilla.html','text/html'],
+  ['/src/vanilla.js','text/javascript'],
   ['/design-system/starter.css','text/css'],
   ['/design-system/tokens.css','text/css'],
 ])
@@ -52,6 +54,21 @@ try{
  await page.evaluate(()=>document.documentElement.dataset.theme='dark')
  assert.equal(await page.locator('.hr-card').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(18, 18, 20)')
  console.log('Passed CSS starter layout, system theme and explicit override')
+ await go('/examples/vanilla.html')
+ const state=page.locator('hr-state').last()
+ assert.equal(await state.textContent(),'Unavailable')
+ await page.getByLabel('Theme').selectOption('dark')
+ assert.equal(await page.locator('html').getAttribute('data-theme'),'dark')
+ await page.getByLabel('Theme').selectOption('')
+ assert.equal(await page.locator('html').getAttribute('data-theme'),null)
+ await state.evaluate(el=>{el.hass={states:{'sensor.workshop':{state:'0',attributes:{unit_of_measurement:'°C'}}}}})
+ assert.equal(await state.textContent(),'0 °C')
+ await state.evaluate(el=>{el.hass={states:{'sensor.workshop':{state:'<b>text</b>'}}}})
+ assert.equal(await state.innerHTML(),'&lt;b&gt;text&lt;/b&gt;')
+ await state.evaluate(el=>{el.hass={connected:false,states:{'sensor.workshop':{state:'stale'}}}})
+ assert.equal(await state.textContent(),'Unavailable')
+ assert.deepEqual(await page.evaluate(()=>Array.from(document.scripts,s=>new URL(s.src).pathname)),['/src/vanilla.js'])
+ console.log('Passed vanilla theme, live updates, escaping and disconnect')
  await go('/profile?opt-in')
  await see('Original page')
  await button('Renderer').click()

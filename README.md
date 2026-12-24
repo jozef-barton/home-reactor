@@ -61,7 +61,25 @@ Using a coding agent? Point it at the [Home Reactor skill](skills/home-reactor/S
 
 ## Adopt it in your app
 
+Choose a tier for **building a page**. The drop-in integration for existing dashboards always uses the bundled React renderer. It needs no npm install on Home Assistant.
+
+### Small · Vanilla HTML, CSS and JavaScript
+
 For a CSS-only start, copy [starter.css](design-system/starter.css) and [tokens.css](design-system/tokens.css) together and link `starter.css`. [Open the HTML example](examples/starter.html) locally to try it without React.
+
+Add [vanilla.js](src/vanilla.js) for two native web components. Open the [working example](examples/vanilla.html) directly in a browser. No Node, React, build, server or third-party scripts. With all three files together:
+
+```html
+<link rel="stylesheet" href="starter.css">
+<script defer src="vanilla.js"></script>
+<main class="hr-page">
+  <h1>Workshop</h1>
+  <hr-theme></hr-theme>
+  <section class="hr-card"><h2>Temperature</h2><hr-state entity="sensor.workshop"></hr-state></section>
+</main>
+```
+
+`hr-theme` switches this document between system, light and dark. `hr-state` is read-only. In a signed-in custom panel's `set hass(hass)` callback, pass every update to the elements: `this.querySelectorAll('hr-state').forEach(el => { el.hass = hass })` (use `this.shadowRoot` for a shadow panel). It uses the host's state formatter when available. An offline example, missing entity or disconnected host shows **Unavailable**. The script does not sign in, open a second WebSocket or import an existing dashboard. Full-package consumers can also `import 'home-reactor/vanilla'`.
 
 ### Medium · React Lite
 

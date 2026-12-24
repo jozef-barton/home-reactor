@@ -77,10 +77,6 @@ When both pages are available to the current user, /downstairs/living opens /mod
 
 For a local app with a classic Lovelace counterpart, use matching slugs such as `local_garden_tools` and `garden-tools`. Give the Lovelace dashboard a title ending with `(classic)`. Both must be available to the current account. Switching off the app in Renderer then opens the classic dashboard instead. Explicit links into the app with query parameters still reach the requested app workflow.
 
-## Personal dashboards
-
-An optional panel provider can set `config.home_reactor.provider` to a read-only WebSocket command named `<integration>/home_reactor_pages`. The response is keyed by the custom panel's existing URL slug. For each allowed dashboard, return `title`, `source`, `views` (same structure as above) and optionally `primary: true`. Register the personal panel without a native sidebar label. Enforce access both at the navigation endpoint and every time the page's data is read. Never send user lists, private configuration values, or another user's records in the public panel metadata. The community build ships with sample data only. Household-specific companion applications and credentials are separate.
-
 ## Verify a release
 
 Run `npm run build` and `npm test`. The default uses local Chrome or Playwright Chromium. Install Playwright's browser binaries and repeat with `BROWSER` set to `chromium`, `firefox` and `webkit` for the matrix. The tests exercise the production file at three widths in two themes, card fallback, user changes, linked pages, navigation and recovery. `npm run test:consumers` separately installs, builds and opens the Lite and Full packages.

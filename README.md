@@ -16,7 +16,7 @@ HAKit is an excellent React toolkit for developers creating custom Home Assistan
 
 Tunet and Glance offer polished alternative dashboards you configure anew. Dashboard Studio lets you author JSX dashboards inside Home Assistant and import existing dashboards into its editor and preview.
 
-Home Reactor is designed for everyday use alongside native panels, including chatbot panels. Try a view in your signed-in session, switch back with **Open original**, or use the [recovery link](#install-in-home-assistant) if the renderer won't start. For a new page, the [CSS starter](#adopt-it-in-your-app) needs no build.
+Try a view in your signed-in session, switch back with **Open original**, or use the [recovery link](#install-in-home-assistant) if the renderer won't start. For a new page, the [CSS starter](#adopt-it-in-your-app) needs no build.
 
 ## One-minute quickstart
 
@@ -63,7 +63,7 @@ Point a coding assistant at [SKILL.md](skills/home-reactor/SKILL.md), or copy th
 
 Try asking: **“Use the Home Reactor skill to make a no-build workshop page with a theme selector and a temperature reading. Show what happens when the sensor goes offline.”** Or: **“Try the Garden override on Lights in the fictional preview. Check it as a member and confirm I can get back to the original.”**
 
-The skill guides local edits and testing. It includes copyable Vanilla, Lite and Full templates. It does not connect to your home. A live MCP server could query a connected installation, but opt-in and view choices belong to each signed-in browser. The skill helps customize all three tiers without a new service, credentials or browser connection.
+The skill guides local edits and testing with copyable Vanilla, Lite and Full templates. It needs no credentials or connection to your home.
 
 To verify the recipes in a checkout, run `npm ci`, `npx playwright install chromium` and `npm run test:skill`. This checks the Garden override, opens the vanilla template offline, and builds and opens both React templates from fresh package installs.
 
@@ -132,7 +132,7 @@ These Core/frontend pairs passed isolated Python 3.14 startup checks with empty 
 | 2026.11.3 | 20261028.8 | Passed |
 | 2026.10.4 | 20260930.5 | Passed |
 
-On Home Assistant Green with Core 2026.12.2 and frontend 20261125.5, a signed-in upgrade check of **0.4.0** covered existing dashboard navigation, two custom panels, saved browser choices and the native recovery URL. The installation used explicit `default_for_all: true` and a site-specific migration of earlier browser choices. The distributed component does not migrate pre-release keys.
+On Home Assistant Green with Core 2026.12.2 and frontend 20261125.5, a signed-in check of **0.4.0** covered dashboard navigation and the native recovery URL with explicit `default_for_all: true`. The distributed component does not migrate pre-release keys.
 
 The browser suite uses a simulated host at 390, 820 and 1440 px in light and dark. CI targets Chromium, Firefox and WebKit. WebKit is not a physical Safari test. The English interface needs CSS `light-dark()`, constructable stylesheets, native dialogs and shadow DOM.
 

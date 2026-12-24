@@ -2,7 +2,7 @@
 
 Version 1.0 (brand-neutral edition), 2026-12-13.
 
-This is the design foundation for internal web apps. It covers visual design, user experience, interaction and copy. It does not cover architecture, hosting or security controls.
+This is a reference for authors building pages with Home Reactor. The examples illustrate design patterns, not a list of included components. See the [kit exports](../src/kit/index.ts) and [Lite components](../src/lite.ts) for the supplied controls.
 
 It is brand-neutral on purpose. It contains no company name, no logo and no brand colour. Those come from a **brand pack**: a small folder that plugs in beside the system (section 3). Swapping or updating a brand never changes this document, the tokens or any app code.
 
@@ -59,7 +59,7 @@ brand/packs/<name>/   brand.css   --brand-accent, logo rules, optional overrides
 
 ## 2. Principles
 
-1. **A normal, usable tool.** Internal apps are dense, calm and near-monochrome. They look like the product's quieter sibling, not like a landing page. No hero art, no decoration, no "AI feature" styling.
+1. **A normal, usable tool.** Internal apps are dense, calm and near-monochrome. They look like the product's quieter sibling, not like a landing page. No hero art or decoration.
 2. **The task comes first.** Every screen answers one question or supports one job. Name that job before laying anything out. If you cannot say it in one sentence, the screen is two screens.
 3. **Simple by default, depth on request.** Show what most people need most of the time. Everything else is one click away (a drawer, a hover card, an "Advanced" section), never a wall of controls.
 4. **The accent means "act here".** The brand accent is the only saturated brand colour. It marks the primary action, links, focus, the selected item and single highlights. It is never a background for a section.
@@ -112,8 +112,7 @@ None of these touch this document, `tokens.css`, components or pages. If one of 
 - **NEVER hardcode a brand value** in a component or page: no brand hex, no logo path, no company name as a string literal.
 - **Logo.** Use the pack's file. Never redraw it, recolour it with the accent, stretch it or add effects. In the sidebar it sits at the size the pack sets, with the app name under or beside it.
 - **App name.** A plain name in sentence case next to the logo. No taglines in the chrome.
-- **The parent company's product sub-brands stay out of internal apps** (for example an "AI" sub-brand with its own gradient or emblem), unless the brand pack's `BRAND.md` says otherwise.
-- **AI features look like ordinary features.** At most one small icon marks them: a wand for "generate", sparkles for "AI-produced" (section 7.16). No glow, no gradient, no special colour.
+- **Keep product sub-brands out of internal apps** unless the brand pack's `BRAND.md` says otherwise.
 - **No emoji** anywhere in UI, copy, toasts, empty states or docs shown in the app.
 - **No hype words** ("revolutionary", "supercharged", "magic" as copy). No exclamation marks.
 - **Imagery.** None by default. No stock photos, illustrations, textures, grain, patterns or hue-to-hue gradients. Third-party logos use the vendor's real mark, never a redraw.
@@ -628,8 +627,6 @@ One drop zone component: dashed border, icon, "Drop a file here or browse", and 
 | Error | `circle-alert` |
 | Success | `circle-check` |
 | Help | `info` |
-| Generate (AI) | `wand` |
-| AI-produced | `sparkles` |
 | Insights | `chart-line` |
 
 An app adds its own rows to this table in its `DESIGN.md`. It never reassigns one.
@@ -781,15 +778,6 @@ If the answers are missing, state your assumptions before building.
 - Standard keys: "/" or Cmd+K for search, Esc to close, Enter to confirm, arrows inside menus, lists and tabs.
 - App shortcuts are listed in one place and shown in tooltips through a `kbd`, never as the only way to do something.
 
-### 7.16 AI features
-
-- Keep it prompt-first: one input, with context picked automatically and shown as removable chips. No manual context pickers by default.
-- The model decides the action; the server checks that the person is allowed to take it.
-- AI output is labelled once with the sparkles icon and is always editable. Show its sources.
-- Say when a result is a draft that needs review, using a warning chip, not a paragraph.
-- Follow-up actions are specific to the content type ("Shorten", "Add proof point"), not a generic "Regenerate" only.
-- Streaming text appears in place with no layout jump. A Stop control is available while it runs.
-
 ---
 
 ## 8. Voice and copy
@@ -898,7 +886,6 @@ Never: "X failed", a bare "Failed" as a message, "Could not", "Error:", "Oops", 
 | State kept only in memory | State in the URL |
 | "Are you sure?" for a reversible action | Do it, then offer Undo |
 | Deleting without confirmation | A dialog that names what is deleted |
-| Gradient "AI" panels, sparkle borders, product sub-brands | A normal control with a small wand or sparkles icon |
 | Emoji, exclamation marks, Title Case Buttons | Sentence case, plain words |
 | A second icon set or a second font | Lucide and Geist |
 | A new colour for a new status | One of the five tones |

@@ -5,9 +5,9 @@ export type Preferences = {
   compact:boolean
   collapsed:boolean
 }
-export const defaults:Preferences={enabled:true,classic:[],theme:'auto',compact:false,collapsed:false}
-const key=(user:string)=>'ui-layer:v1:'+user
-export function read(user:string,initial=true):Preferences {
+export const defaults:Preferences={enabled:false,classic:[],theme:'auto',compact:false,collapsed:false}
+const key=(user:string)=>'home-reactor:v1:'+user
+export function read(user:string,initial=false):Preferences {
   try {
     const raw = JSON.parse(localStorage.getItem(key(user)) || '{}')
     return {

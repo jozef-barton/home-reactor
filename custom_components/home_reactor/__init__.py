@@ -10,12 +10,11 @@ from homeassistant.components import frontend
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.helpers import config_validation as cv
 
-DOMAIN = "ui_layer"
-URL = "/ui_layer_static/home-reactor.js"
+DOMAIN = "home_reactor"
+STATIC = "/home_reactor_static"
 CONFIG_SCHEMA = vol.Schema(
     {vol.Optional(DOMAIN): vol.Any(None, {
-        vol.Optional("default_for_all"): cv.boolean,
-        vol.Optional("default_for_admins"): cv.boolean,
+        vol.Optional("default_for_all", default=False): cv.boolean,
     })},
     extra=vol.ALLOW_EXTRA,
 )
@@ -26,16 +25,14 @@ def _version(path: Path) -> str:
 
 
 async def async_setup(hass, config):
-    path = Path(__file__).parent / "www" / "home-reactor.js"
-    version = await hass.async_add_executor_job(_version, path)
+    www = Path(__file__).parent / "www"
+    version = await hass.async_add_executor_job(_version, www / "home-reactor.js")
     await hass.http.async_register_static_paths(
-        [StaticPathConfig(URL, str(path), cache_headers=False)]
+        [StaticPathConfig(STATIC, str(www), cache_headers=False)]
     )
     options = config.get(DOMAIN) or {}
-    # Honor sites which previously selected an explicit admin-only pilot.
-    everyone = options.get("default_for_all", "default_for_admins" not in options)
-    policy = "all" if everyone else "admins" if options.get("default_for_admins") else "off"
-    url = f"{URL}?v={version}&default={policy}"
+    policy = "all" if options.get("default_for_all", False) else "off"
+    url = f"{STATIC}/home-reactor.js?v={version}&default={policy}"
     hass.data[DOMAIN] = {"url": url, "yaml": DOMAIN in config}
     if DOMAIN in config:
         frontend.add_extra_js_url(hass, hass.data[DOMAIN]["url"])

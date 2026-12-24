@@ -26,7 +26,7 @@ const count = (n:number, noun:string) => n+' '+(n===1?noun:noun==='entity'?'enti
 const join = (...details:(string|undefined)[]) => details.filter(Boolean).join(' · ')
 const byName = (a:Row,b:Row) => a.name.localeCompare(b.name)
 const deviceName = (device:Device) => device.name_by_user || device.name || device.model || 'Unnamed device'
-const deviceUrl = (id:string) => '/config/devices/device/'+encodeURIComponent(id)+'?ui_layer=off'
+const deviceUrl = (id:string) => '/config/devices/device/'+encodeURIComponent(id)+'?home_reactor=off'
 const status:Record<string,string> = {
   loaded:'Loaded', setup_retry:'Retrying setup', setup_error:'Setup failed', migration_error:'Migration failed',
   failed_unload:'Couldn’t unload', not_loaded:'Not loaded', setup_in_progress:'Setting up', unload_in_progress:'Unloading'
@@ -116,7 +116,7 @@ function Details({row,kind,page,close}:{row:Row;kind:Kind;page:PageProps;close:(
   const [term,search]=useState('')
   const [limit,setLimit]=useState(20)
   const label=pages[kind].noun
-  const url=kind==='devices' ? deviceUrl(row.id) : '/config/'+kind+'/'+label+'/'+encodeURIComponent(row.id)+'?ui_layer=off'
+  const url=kind==='devices' ? deviceUrl(row.id) : '/config/'+kind+'/'+label+'/'+encodeURIComponent(row.id)+'?home_reactor=off'
   const go=(path:string)=>{close();page.navigate(path)}
   const q=term.trim().toLocaleLowerCase()
   const matchesTerm=(value:string)=>value.toLocaleLowerCase().includes(q)

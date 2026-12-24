@@ -1,9 +1,6 @@
 import * as React from 'react'
 import {createRoot,type Root} from 'react-dom/client'
 import css from './style.css?inline'
-import regular from '@fontsource/geist-sans/files/geist-sans-latin-400-normal.woff2?inline'
-import medium from '@fontsource/geist-sans/files/geist-sans-latin-500-normal.woff2?inline'
-import semibold from '@fontsource/geist-sans/files/geist-sans-latin-600-normal.woff2?inline'
 import {Shell} from './Shell'
 import {loadProfiles,personalized,sources,type Profiles} from './profiles'
 import {editing,mappedRoute} from './replacements'
@@ -12,12 +9,12 @@ import * as pages from './pages'
 import {isClassic,read,save,switched,type Preferences} from './prefs'
 
 type Main=HTMLElement&{hass?:HomeAssistant}
-const env=window as typeof window&{uiLayer?:ReturnType<typeof start>}
-const policy=new URL(import.meta.url).searchParams.get('default')||'all'
-const initial=(admin:boolean)=>policy==='all'||(policy==='admins'&&admin)
+const env=window as typeof window&{homeReactor?:ReturnType<typeof start>}
+const moduleUrl=new URL(import.meta.url)
+const initial=moduleUrl.searchParams.get('default')==='all'
 
 function start(){
-  let main:Main|undefined,mount:HTMLElement,style:HTMLStyleElement,root:Root|undefined
+  let main:Main|undefined,mount:HTMLElement,style:CSSStyleSheet|undefined,root:Root|undefined
   let last:HomeAssistant|undefined,user='',url='',prefs:Preferences,native=false,storageError=false
   let profiles:Profiles=new Map(), providers='',request=0
   function refreshProfiles(h:HomeAssistant){
@@ -38,13 +35,16 @@ function start(){
   const layout=(mode:'page'|'panel'|'off'|'rail')=>{
     if(!style)return
     const width=mode==='rail'?68:236
-    style.textContent=mode==='off'?'':mode==='page'?'ha-drawer{display:none!important}':
+    style.replaceSync(mode==='off'?'':mode==='page'?'ha-drawer{display:none!important}':
       '@media(min-width:871px){ha-drawer{--ha-sidebar-width:'+width+'px!important}ha-sidebar{visibility:hidden!important}ha-drawer[type="modal"] partial-panel-resolver{margin-inline-start:'+width+'px}}'+
-      '@media(max-width:870px){ha-drawer{--ha-sidebar-width:0px!important}ha-sidebar{visibility:hidden!important}}'
+      '@media(max-width:870px){ha-drawer{--ha-sidebar-width:0px!important}ha-sidebar{visibility:hidden!important}}')
   }
   const cleanup=()=>{
     layout('off')
-    root?.unmount();mount?.remove();style?.remove()
+    root?.unmount();mount?.remove()
+    const host=main?.shadowRoot
+    if(host&&style)host.adoptedStyleSheets=host.adoptedStyleSheets.filter(s=>s!==style)
+    style=undefined
     root=undefined;main=undefined;last=undefined
     version++;unsubscribe?.();unsubscribe=undefined
     providers='';profiles.clear();request++
@@ -59,11 +59,11 @@ function start(){
   const show=(v:boolean)=>{if(v!==native){native=v;refresh(true)}}
   const mode=(path:string)=>{
     if(!prefs?.enabled)return undefined
-    if(new URLSearchParams(location.search).get('ui_layer')==='off')return false
+    if(new URLSearchParams(location.search).get('home_reactor')==='off')return false
     return !isClassic(prefs,path)
   }
   const theme=()=>{
-    if(!user||!prefs?.enabled||isClassic(prefs,location.pathname)||new URLSearchParams(location.search).get('ui_layer')==='off')return undefined
+    if(!user||!prefs?.enabled||isClassic(prefs,location.pathname)||new URLSearchParams(location.search).get('home_reactor')==='off')return undefined
     if(prefs.theme!=='auto')return prefs.theme
     return (main?.hass?.themes?.darkMode??matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'
   }
@@ -71,7 +71,7 @@ function start(){
     prefs={...prefs,...update}
     storageError=!save(user,prefs)
     refresh(true)
-    window.dispatchEvent(new Event('ui-layer-change'))
+    window.dispatchEvent(new Event('home-reactor-change'))
   }
   function subscribe(h:HomeAssistant){
     const v=++version
@@ -92,18 +92,20 @@ function start(){
     }).catch(()=>{})
   }
   function attach(el:Main,h:HomeAssistant){
-    main=el;user=h.user.id;prefs=read(user,initial(h.user.is_admin))
-    style=document.createElement('style')
-    mount=document.createElement('ui-layer-root')
+    main=el;user=h.user.id;prefs=read(user,initial)
+    style=new CSSStyleSheet()
+    mount=document.createElement('home-reactor-root')
     const shadow=mount.attachShadow({mode:'open'})
-    const sheet=document.createElement('style')
-    sheet.textContent=css.replace(/:root(\[data-theme=[^\]]+\])/g,':host($1)').replaceAll(':root',':host')
+    const sheet=new CSSStyleSheet()
+    sheet.replaceSync(css.replace(/:root(\[data-theme=[^\]]+\])/g,':host($1)').replaceAll(':root',':host'))
     const content=document.createElement('div')
-    shadow.append(sheet,content)
-    el.shadowRoot!.append(style,mount)
+    shadow.adoptedStyleSheets=[sheet]
+    shadow.append(content)
+    el.shadowRoot!.adoptedStyleSheets=[...el.shadowRoot!.adoptedStyleSheets,style]
+    el.shadowRoot!.append(mount)
     root=createRoot(content,{onUncaughtError:fail})
     subscribe(h)
-    window.dispatchEvent(new Event('ui-layer-change'))
+    window.dispatchEvent(new Event('home-reactor-change'))
   }
   function refresh(force=false){
     if(location.href===broken)return
@@ -133,10 +135,12 @@ function start(){
       }
       const target=mappedRoute(session,path,prefs)
       if(target){navigate(target,true);return}
-      if(!fonts&&(prefs.enabled||['config','profile'].includes(panel.component_name)||location.search.includes('ui_layer=settings'))){
+      if(!fonts&&(prefs.enabled||['config','profile'].includes(panel.component_name)||location.search.includes('home_reactor=settings'))){
         fonts=true
-        for(const [weight,src] of [['400',regular],['500',medium],['600',semibold]]){
-          const face=new FontFace('Home Reactor Geist','url('+src+')',{weight,display:'swap'})
+        for(const weight of ['400','500','600']){
+          const file=`geist-sans-latin-${weight}-normal.woff2`
+          const src=new URL(import.meta.env.DEV?'/node_modules/@fontsource/geist-sans/files/'+file:file,moduleUrl)
+          const face=new FontFace('Home Reactor Geist',`url("${src.href}")`,{weight,display:'swap'})
           document.fonts.add(face)
         }
       }
@@ -147,12 +151,12 @@ function start(){
     }catch{fail()}
   }
   const route=()=>{refresh(true);requestAnimationFrame(()=>refresh())}
-  for(const name of ['location-changed','popstate','pageshow','ui-layer-pages'])window.addEventListener(name,route)
+  for(const name of ['location-changed','popstate','pageshow','home-reactor-pages'])window.addEventListener(name,route)
   window.addEventListener('storage',e=>{
-    if(user&&e.key==='ui-layer:v1:'+user){
-      prefs=read(user,initial(!!last?.user.is_admin))
+    if(user&&e.key==='home-reactor:v1:'+user){
+      prefs=read(user,initial)
       refresh(true)
-      window.dispatchEvent(new Event('ui-layer-change'))
+      window.dispatchEvent(new Event('home-reactor-change'))
     }
   })
   // HA replaces hass on updates. One cheap identity check also catches reconnects, redirects
@@ -164,7 +168,7 @@ function start(){
     if(prefs?.enabled&&prefs.classic.includes(path)!==classic)change({classic:switched(prefs,path)})
   }}
 }
-if(window===window.top&&!env.uiLayer&&new URLSearchParams(location.search).get('ui_layer')!=='off'){
-  env.uiLayer=start()
-  window.dispatchEvent(new Event('ui-layer-ready'))
+if(window===window.top&&!env.homeReactor&&new URLSearchParams(location.search).get('home_reactor')!=='off'){
+  env.homeReactor=start()
+  window.dispatchEvent(new Event('home-reactor-ready'))
 }

@@ -12,7 +12,7 @@ const target = (): Window => {
 }
 // A hosted preview copy (<html data-preview>) is reloaded at its original address, so it keeps the view for the
 // browser session (sessionStorage of that page only).
-const PREVIEW_KEY = 'ui-layer-preview-view'
+const PREVIEW_KEY = 'home-reactor-preview-view'
 const preview = () => typeof document !== 'undefined' && document.documentElement.hasAttribute('data-preview')
 try {
   if (preview() && !location.search) {
@@ -45,7 +45,7 @@ export const viewHref = (o: Record<string, string | null>) => {
 
 // Moving to another view of the same page without leaving it: the app's shell listens with onGo. Links to it keep a
 // real href (viewHref) for Ctrl-click and copying.
-const GO = 'ui-layer-go'
+const GO = 'home-reactor-go'
 export const goTo = (o: Record<string, string | null>) => { window.dispatchEvent(new CustomEvent(GO, { detail: o })) }
 export const onGo = (f: (o: Record<string, string | null>) => void) => {
   const on = (e: Event) => f((e as CustomEvent).detail || {})

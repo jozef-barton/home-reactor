@@ -3,7 +3,10 @@ const root=document.querySelector('home-assistant').attachShadow({mode:'open'})
 const main=document.createElement('home-assistant-main')
 root.append(main)
 const original=main.attachShadow({mode:'open'})
-original.innerHTML='<style>ha-drawer{display:flex}ha-sidebar{width:var(--ha-sidebar-width,236px)}partial-panel-resolver{display:block;padding:20px}</style><ha-drawer><ha-sidebar>Sample home</ha-sidebar><partial-panel-resolver><h2>Original page</h2><p>The installed panel stays here.</p><a href="/config">Settings</a></partial-panel-resolver></ha-drawer>'
+const sampleSheet=new CSSStyleSheet()
+sampleSheet.replaceSync('ha-drawer{display:flex}ha-sidebar{width:var(--ha-sidebar-width,236px)}partial-panel-resolver{display:block;padding:20px}')
+original.adoptedStyleSheets=[sampleSheet]
+original.innerHTML='<ha-drawer><ha-sidebar>Sample home</ha-sidebar><partial-panel-resolver><h2>Original page</h2><p>The installed panel stays here.</p><a href="/config">Settings</a></partial-panel-resolver></ha-drawer>'
 const params=new URLSearchParams(location.search)
 if(location.pathname==='/')history.replaceState(null,'','/home'+location.search)
 const panels={}
@@ -86,6 +89,7 @@ main.hass={
 }
 main.addEventListener('hass-show-notifications',()=>window.calls.push('notifications'))
 main.addEventListener('hass-more-info',e=>window.calls.push(e.detail.entityId))
-if(import.meta.env?.DEV)await import('/renderer/host.tsx?default=all')
-else await import('/custom_components/ui_layer/www/home-reactor.js?default=all')
+if(params.has('opt-in'))await import('/custom_components/home_reactor/www/home-reactor.js')
+else if(import.meta.env?.DEV)await import('/renderer/host.tsx?default=all')
+else await import('/custom_components/home_reactor/www/home-reactor.js?default=all')
 

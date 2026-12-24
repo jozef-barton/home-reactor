@@ -1,6 +1,6 @@
 {
   "name": "home-reactor",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "exports": {
@@ -13,7 +13,8 @@
   "files": [
     "src",
     "design-system",
-    "scripts"
+    "scripts",
+    "skills"
   ],
   "scripts": {
     "dev": "vite --host 127.0.0.1",
@@ -33,6 +34,7 @@
   "devDependencies": {
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
+    "axe-core": "4.14.1",
     "playwright": "1.66.1",
     "typescript": "7.1.2",
     "vite": "8.4.6"

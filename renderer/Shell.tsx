@@ -32,7 +32,7 @@ export function Page(props:Props){
   if(type==='config'&&hass.user.is_admin){
     // HA writes table presentation preferences into the address after mounting.
     // Retain them for Open original, while preserving explicit filtered deep links.
-    const filtered=[...query].some(([key,value])=>!['ui_layer','sort','group','direction'].includes(key)&&
+    const filtered=[...query].some(([key,value])=>!['home_reactor','sort','group','direction'].includes(key)&&
       !(part==='entities'&&key==='status'&&value==='enabled'))
     if(filtered)return keep
     if(path==='/config/lovelace/dashboards')return <SystemPage {...props}/>
@@ -51,8 +51,8 @@ export function Page(props:Props){
   if(type==='energy'&&(!part||['energy','now','overview','electricity'].includes(part)))return <HistoryPage {...props}/>
   if(part||!id)return keep
   if(['light','climate','security','maintenance','media-browser','map'].includes(type))return <Collection {...props}/>
-  if(type==='history'&&![...query.keys()].some(k=>k!=='ui_layer'))return <HistoryPage {...props}/>
-  if(type==='logbook'&&![...query.keys()].some(k=>k!=='ui_layer'))return <ActivityPage {...props}/>
+  if(type==='history'&&![...query.keys()].some(k=>k!=='home_reactor'))return <HistoryPage {...props}/>
+  if(type==='logbook'&&![...query.keys()].some(k=>k!=='home_reactor'))return <ActivityPage {...props}/>
   if(type==='calendar')return <Calendar {...props}/>
   if(type==='todo')return <Todo {...props}/>
   return keep
@@ -78,8 +78,8 @@ export function Shell(props:HostProps){
   const {path,panel,prefs,layout,hass:h,change,mount,native,show,storageError,hidden,order}=props
   const [searching,find]=useState(false),[menu,open]=useState(false)
   const query=new URLSearchParams(location.search)
-  const options=query.get('ui_layer')==='settings'
-  const enabled=prefs.enabled&&!isClassic(prefs,path)&&!useOriginalSource(h,path,prefs)&&query.get('ui_layer')!=='off'
+  const options=query.get('home_reactor')==='settings'
+  const enabled=prefs.enabled&&!isClassic(prefs,path)&&!useOriginalSource(h,path,prefs)&&query.get('home_reactor')!=='off'
   const configTitle=path.startsWith('/config/')&&sections.find(([link])=>link===(catalogRoute(path)??path.slice('/config/'.length).replace(/\/dashboard$/,'')))
   const title=registry.get(path)?.title||(configTitle?configTitle[1]:titleOf(h,panel))
   const fire=(name:string,detail:object={})=>mount.dispatchEvent(new CustomEvent(name,{bubbles:true,composed:true,detail}))
@@ -125,7 +125,7 @@ export function Shell(props:HostProps){
   }
   const group=(list:Panel[],name:string)=>list.length?<><div className="groupLabel">{name}</div>{list.map(entry)}</>:null
   const sidebar=<aside>
-    <div className="brand"><button aria-label="Go home" onClick={()=>{open(false);navigate('/'+(panels.find(p=>p.url_path===defaultID)?.url_path||panel.url_path))}}><span className="homeMark"><House size={19}/></span><strong>{h.config.location_name||'Home Assistant'}</strong></button>
+    <div className="brand"><button aria-label={(h.config.location_name||'Home Assistant')+' — Go home'} onClick={()=>{open(false);navigate('/'+(panels.find(p=>p.url_path===defaultID)?.url_path||panel.url_path))}}><span className="homeMark"><House size={19}/></span><strong>{h.config.location_name||'Home Assistant'}</strong></button>
       <button className="icon mobile" aria-label="Close navigation" onClick={()=>open(false)}><X/></button></div>
     <nav aria-label="Main">
       {group(entries.filter(dashboard),'Dashboards')}
@@ -135,7 +135,7 @@ export function Shell(props:HostProps){
       <button aria-label="Search pages" className="navButton sideSearch" onClick={()=>{open(false);find(true)}}><Lens/><span>Search</span></button>
       {panels.filter(p=>p.url_path==='config').map(entry)}
       <button className="navButton" aria-label="Renderer" title="Renderer" onClick={()=>{open(false);settings()}}><Settings2/><span>Renderer</span></button>
-      <button className="account" aria-label="Open profile" onClick={()=>{open(false);navigate('/profile')}}><span className="avatar">{(h.user.name||'U').split(' ').map(n=>n[0]).join('').slice(0,2)}</span>
+      <button className="account" title="Open profile" onClick={()=>{open(false);navigate('/profile')}}><span className="avatar" aria-hidden>{(h.user.name||'U').split(' ').map(n=>n[0]).join('').slice(0,2)}</span>
         <span className="grow"><strong>{h.user.name||'Your account'}</strong><small>{h.user.is_admin?'Administrator':'Member'}</small></span><ChevronRight/></button>
     </footer>
   </aside>
@@ -147,7 +147,7 @@ export function Shell(props:HostProps){
         <button className="icon desktop" aria-label={condensed?'Expand sidebar':'Collapse sidebar'} onClick={()=>change({collapsed:!condensed})}>{condensed?<PanelLeftOpen/>:<PanelLeftClose/>}</button>
         <button className="icon mobile" aria-label="Open navigation" onClick={()=>open(true)}><Menu/></button>
         <strong className="crumb">{title}</strong>
-        <button className="globalSearch" aria-label="Search pages and devices" onClick={()=>find(true)}><Lens/><span>Search pages and devices</span><kbd>Ctrl K</kbd></button>
+        <button className="globalSearch" title="Search pages and devices" aria-keyshortcuts="Control+k Meta+k" onClick={()=>find(true)}><Lens/><span>Search pages and devices</span>{' '}<kbd>Ctrl K</kbd></button>
         <button className="icon" aria-label="Notifications" title="Notifications" onClick={()=>fire('hass-show-notifications')}><Bell/></button>
         <button className="icon" title="Page settings" aria-label="Page settings" onClick={settings}><Settings2/></button>
       </header>}
@@ -157,9 +157,9 @@ export function Shell(props:HostProps){
         <div className="bottom"><button className="link" onClick={original}>Open original</button></div>
       </div></main>
       {searching&&<Finder hass={h} panels={panels.filter(p=>!paired.includes('/'+p.url_path))} close={()=>find(false)} fire={moreInfo}/>}
-    </div>:['config','profile'].includes(panel.component_name)&&!options&&query.get('ui_layer')!=='off'&&
+    </div>:['config','profile'].includes(panel.component_name)&&!options&&query.get('home_reactor')!=='off'&&
       <button className="outline launcher" onClick={settings}><Settings2/>Renderer</button>}
-    {options&&<RendererDialog prefs={prefs} change={change} panels={all.filter(p=>p.title||['config','profile','home'].includes(p.url_path))} close={()=>navigate(withParam('ui_layer'),true)}/>}
+    {options&&<RendererDialog prefs={prefs} change={change} panels={all.filter(p=>p.title||['config','profile','home'].includes(p.url_path))} close={()=>navigate(withParam('home_reactor'),true)}/>}
     {storageError&&<div className="warning toast" role="alert">Couldn’t save these settings. Allow browser storage to keep them.</div>}
   </Context.Provider>
 }

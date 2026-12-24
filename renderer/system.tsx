@@ -137,8 +137,8 @@ function About({hass:h,navigate}:PageProps){
 function Dashboards({hass:h,navigate}:PageProps){
   const [q,setQ]=useState('')
   const home=defaultPanel(h)
-  const aliases=Object.values(h.panels).filter(p=>p.config?.ui_layer?.source&&maySee(h,p))
-  const panels=Object.values(h.panels).filter(p=>maySee(h,p)&&(['lovelace','home'].includes(p.component_name)||aliases.includes(p))&&!aliases.some(other=>other.config?.ui_layer.source==='/'+p.url_path))
+  const aliases=Object.values(h.panels).filter(p=>p.config?.home_reactor?.source&&maySee(h,p))
+  const panels=Object.values(h.panels).filter(p=>maySee(h,p)&&(['lovelace','home'].includes(p.component_name)||aliases.includes(p))&&!aliases.some(other=>other.config?.home_reactor.source==='/'+p.url_path))
     .filter(p=>matches(q,titleOf(h,p),p.url_path))
     .sort((a,b)=>Number(b.url_path===home)-Number(a.url_path===home)||titleOf(h,a).localeCompare(titleOf(h,b)))
   return <>
@@ -153,7 +153,7 @@ function Dashboards({hass:h,navigate}:PageProps){
             <span className={'symbol'+(primary?' active':'')}>{primary?<House/>:<LayoutDashboard/>}</span>
             <span className="grow"><strong>{name}</strong><small>{[primary&&'Default',p.require_admin&&'Admin only',path].filter(Boolean).join(' · ')}</small></span>
           </button>
-          <button className="link" aria-label={'Open original '+name} onClick={()=>navigate((p.config?.ui_layer?.source||path)+'?ui_layer=off')}>Original<ArrowUpRight/></button>
+          <button className="link" aria-label={'Open original '+name} onClick={()=>navigate((p.config?.home_reactor?.source||path)+'?home_reactor=off')}>Original<ArrowUpRight/></button>
         </div>
       })}
       {!panels.length&&<p className="empty">{q?'No matching dashboards.':'No dashboards available.'}</p>}

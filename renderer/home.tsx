@@ -103,7 +103,7 @@ export function Collection({panel,title,hass:h,path}:PageProps){
     (filter==='All'||(filter==='Offline'?!online(e):online(e)&&!['off','idle','standby','closed','locked','disarmed','not_home'].includes(e.state)))).sort((a,b)=>nameOf(a).localeCompare(nameOf(b)))
   const action:Record<string,string>={'media-browser':'Browse media',map:'View map',automation:'Manage automations',scene:'Manage scenes',script:'Manage scripts',maintenance:'Manage updates',entities:'Manage entities',helpers:'Manage helpers',person:'Manage people'}
   return <>
-    <Heading title={title} description={list.length+' '+(list.length===1?'item':'items')}>{action[type]&&<button className="primary" onClick={()=>navigate(path+'?ui_layer=off')}>{action[type]} <ArrowUpRight/></button>}</Heading>
+    <Heading title={title} description={list.length+' '+(list.length===1?'item':'items')}>{action[type]&&<button className="primary" onClick={()=>navigate(path+'?home_reactor=off')}>{action[type]} <ArrowUpRight/></button>}</Heading>
     <div className="toolbar"><Search value={q} onChange={setQ} label={'Search '+title.toLowerCase()}/><Segments values={['All','Active','Offline']} label="Status" current={filter} choose={setFilter}/></div>
     <small>{shown.length} of {list.length}</small>
     <Section><EntityList list={shown} empty={list.length?'Nothing matches. Try another name or filter.':'No matching devices have been added yet.'}/></Section>

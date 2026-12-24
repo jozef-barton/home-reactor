@@ -5,7 +5,7 @@ export type LinkedView = {tab:string;title:string;path:string;detailPrefix?:stri
 type Replacement = {source:string;views:LinkedView[]}
 const key=/^[a-zA-Z0-9_-]+$/
 export function replacement(panel:Panel,hass:HomeAssistant):Replacement|undefined {
-  const config=panel.config?.ui_layer
+  const config=panel.config?.home_reactor
   if(!maySee(hass,panel)||panel.component_name!=='custom'||!config||
     typeof config.source!=='string'||!/^\/[\w-]+$/.test(config.source)) return
   const old=hass.panels[config.source.slice(1)]
@@ -47,10 +47,10 @@ export function useOriginalSource(h:HomeAssistant,path:string,prefs:Preferences)
 export function mappedRoute(h:HomeAssistant,path:string,prefs:Preferences) {
   if(!prefs.enabled||editing(path))return
   const args=new URLSearchParams(location.search)
-  if(args.has('ui_layer')||location.hash)return
+  if(args.has('home_reactor')||location.hash)return
   const owner=h.panels[path.slice(1)]
   const legacy=owner&&localOriginal(h,owner)
-  if(legacy&&isClassic(prefs,path)&&!args.size)return legacy+'?ui_layer=off'
+  if(legacy&&isClassic(prefs,path)&&!args.size)return legacy+'?home_reactor=off'
   for(const panel of Object.values(h.panels)) {
     const map=replacement(panel,h)
     if(!map)continue
@@ -68,7 +68,7 @@ export function mappedRoute(h:HomeAssistant,path:string,prefs:Preferences) {
       if(!isClassic(prefs,base+'/'+v.tab))return
       const detail=args.get('item')
       const target=v.detailPrefix&&detail&&key.test(detail)?v.detailPrefix+detail:v.path
-      args.delete('tab');args.set('ui_layer','off')
+      args.delete('tab');args.set('home_reactor','off')
       return map.source+'/'+target+'?'+args
     }
   }

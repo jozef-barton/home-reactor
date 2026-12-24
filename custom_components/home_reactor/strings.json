@@ -1,0 +1,7 @@
+{
+  "title":"Home Reactor",
+  "config":{
+    "step":{"user":{"title":"Add Home Reactor","description":"The renderer starts off. Refresh your browser, then choose Profile → Renderer → Use React renderer to opt in on this browser. Existing permissions and saved dashboards stay intact."}},
+    "abort":{"already_configured":"Home Reactor is already installed.","yaml":"Home Reactor is already enabled in configuration.yaml."}
+  }
+}

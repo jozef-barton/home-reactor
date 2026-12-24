@@ -2,7 +2,6 @@ import {createContext,useContext,useEffect,useLayoutEffect,useMemo,useRef,useSta
 import {ChevronLeft} from 'lucide-react'
 import {navigate,original,useLoad,usePage,ws,State,words,type HomeAssistant,type PageProps} from './api'
 import {EntityRow,Heading,Section} from './components'
-import importedCss from './imported.css?inline'
 
 type Managed = {entity?:string;visibility?:unknown[];disabled?:boolean}
 type Card = Managed & {
@@ -273,7 +272,6 @@ function DashboardView({views,id,current,title,show}:{views:View[];id:string;cur
     {view.sections?.length?<Groups items={view.sections}/>:view.cards?.map((c,i)=>c&&<CardView card={c} panel={panel} key={i}/>)}
   </div>
   return <Runtime.Provider value={runtime}>
-    <style>{importedCss}</style>
     <div className="importPage stack">
       {panel||header?.card?<h1 className="importTitle">{title}</h1>:<Heading title={title}/>}
       <ViewNav views={views} id={id} current={current}/>

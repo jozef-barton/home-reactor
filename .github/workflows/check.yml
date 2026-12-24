@@ -6,6 +6,10 @@ permissions:
   contents: read
 jobs:
   check:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -17,8 +21,11 @@ jobs:
       - run: npm run build
       - name: Check the included renderer matches the build
         run: |
-          if [ -n "$(git status --porcelain -- custom_components/ui_layer/www)" ]; then
+          if [ -n "$(git status --porcelain -- custom_components/home_reactor/www)" ]; then
             echo "Run npm run build and commit the updated renderer."
             exit 1
           fi
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm test
+        env:
+          BROWSER: ${{ matrix.browser }}

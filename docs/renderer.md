@@ -4,11 +4,17 @@
 
 ## Rollout and recovery
 
-Both the setup screen and an empty YAML entry enable React by default for every account. Choose `default_for_all: false` for an opt-in rollout. Legacy sites with an explicit `default_for_admins` and no `default_for_all` keep their old policy. Saved opt-outs and per-view choices take precedence.
+Both the setup screen and an empty YAML entry start with the original interface. Each signed-in user can opt in from Profile → Renderer on this browser. Only `default_for_all: true` changes the initial policy. Preferences are local to the browser, origin and account.
 
-For an upgrade, back up the old integration directory and any custom pages. Replace the whole `custom_components/ui_layer` directory, restart Core and refresh the browser. The integration ID is unchanged, but the Python loader and `www/home-reactor.js` must come from the same build. To roll back, restore the old directory as a unit and restart.
+For an upgrade, back up the integration directory, configuration and any custom pages. Replace the whole `custom_components/home_reactor` directory, restart Core and refresh the browser. The Python loader, fonts and `www/home-reactor.js` must come from the same build. For an earlier pre-release with a different domain, remove its registration, update extension IDs and reinstall. To roll back, restore the old directory and configuration as a unit and restart.
 
-Use **Open original** on a redesigned page to visit Home Assistant’s version. For emergency recovery, load `/config?ui_layer=off` directly in a fresh tab. When that parameter is present at startup the module does nothing for the lifetime of the tab. To remove the integration, remove its config entry or its YAML key, restart and refresh. Remove the directory after disabling it.
+Use **Open original** on a redesigned page to visit Home Assistant’s version. For emergency recovery, load `/config?home_reactor=off` directly in a fresh tab. When that parameter is present at startup the module does nothing for the lifetime of the tab. To remove the integration, remove its config entry or its YAML key, restart and refresh. Remove the directory after disabling it.
+
+## Content security policy
+
+The production preview runs under `default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'none'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'`. This is a test fixture, not a policy to apply to a Home Assistant server.
+
+The loader needs same-origin module scripts. Three Geist WOFF2 files load beside the module; blocking same-origin fonts leaves system fallbacks. Static CSS is installed through `CSSStyleSheet` and `adoptedStyleSheets`, with layout changes through CSSOM. The renderer does not require inline script, inline style elements or `data:` fonts. A policy blocking the module prevents startup. Home Assistant itself needs its own assets and WebSocket connection; third-party cards, custom pages and the optional Chakra kit have separate requirements. Do not weaken your server policy to accommodate an untrusted card.
 
 ## What changes
 
@@ -16,7 +22,7 @@ Use **Open original** on a redesigned page to visit Home Assistant’s version. 
 * Home, areas, lighting, climate, security, maintenance, sensors, activity, calendars, tasks and settings use live data. Admins can browse devices, integrations, areas, system information, updates, repairs, dashboards, apps, backups, tags, blueprints and voice assistants. Some screens provide a summary with a link to the full native workflow. Examples include media browsing, location maps, account management, energy analysis and automation editing.
 * The importer reads the active dashboard via the signed-in browser's connection. It converts plain headings, tiles, entities and simple groups. Complex actions, custom cards and formatting use Home Assistant card helpers. Panel and section layouts can include badges, headers, footers and visibility rules. Generated strategies, unsupported structures and views with unavailable visibility helpers stay with Home Assistant. Core editing screens retain their built-in workflow. For original custom and ingress panels, turning a page off restores the native navigation around it.
 * The host uses Home Assistant’s current frontend layout and shadow DOM. It does not replace Core files. Future frontend releases may change the layout. Missing host elements leave the original interface available. Always test on a secondary browser after an update.
-* Native dialogs and panels follow the Home Assistant theme. The renderer’s theme setting changes its own surfaces. Embedded same-origin panels can follow the effective theme with `window.parent.uiLayer?.theme?.()` and the `ui-layer-change` event. This version has English copy. The browser must support CSS light-dark(), dialog and shadow DOM.
+* Native dialogs and panels follow the Home Assistant theme. The renderer’s theme setting changes its own surfaces. Embedded same-origin panels can follow the effective theme with `window.parent.homeReactor?.theme?.()` and the `home-reactor-change` event. This version has English copy. The browser must support CSS light-dark(), dialog and shadow DOM.
 
 ## Write a page
 
@@ -39,9 +45,9 @@ function MyHome({hass,original}:PageProps) {
 registerPage({path:'/home',title:'Home',render:MyHome})
 ~~~
 
-The plugin exposes `window.uiLayer` with React, registerPage, useEntity and usePage. A trusted same-origin module can also listen for `ui-layer-ready` and call registerPage. The return value unregisters the override. The host supplies the live hass object, panel, path, title, navigate, moreInfo and original. Never distribute entity IDs, user identifiers, private URLs, access tokens or private state in a public bundle. Treat extension code as trusted code with the same capabilities as the active browser user. The shadow root separates styles and provides no security boundary.
+The plugin exposes `window.homeReactor` with React, registerPage, useEntity and usePage. A trusted same-origin module can also listen for `home-reactor-ready` and call registerPage. The return value unregisters the override. The host supplies the live hass object, panel, path, title, navigate, moreInfo and original. Never distribute entity IDs, user identifiers, private URLs, access tokens or private state in a public bundle. Treat extension code as trusted code with the same capabilities as the active browser user. The shadow root separates styles and provides no security boundary.
 
-Custom panels that redesign another dashboard can declare `config.ui_layer` with a source path and view aliases. For example, a panel at /modern can set the following metadata.
+Custom panels that redesign another dashboard can declare `config.home_reactor` with a source path and view aliases. For example, a panel at /modern can set the following metadata.
 
 ~~~json
 {"source":"/downstairs","views":[{"tab":"room","path":"living","title":"Living room"}]}
@@ -53,7 +59,7 @@ For a local app with a classic Lovelace counterpart, use matching slugs such as 
 
 ## Personal dashboards
 
-An optional panel provider can set `config.ui_layer.provider` to a read-only WebSocket command named `<integration>/ui_layer_pages`. The response is keyed by the custom panel's existing URL slug. For each allowed dashboard, return `title`, `source`, `views` (same structure as above) and optionally `primary: true`. Register the personal panel without a native sidebar label. Enforce access both at the navigation endpoint and every time the page's data is read. Never send user lists, private configuration values, or another user's records in the public panel metadata. The community build ships with sample data only. Household-specific companion applications and credentials are separate.
+An optional panel provider can set `config.home_reactor.provider` to a read-only WebSocket command named `<integration>/home_reactor_pages`. The response is keyed by the custom panel's existing URL slug. For each allowed dashboard, return `title`, `source`, `views` (same structure as above) and optionally `primary: true`. Register the personal panel without a native sidebar label. Enforce access both at the navigation endpoint and every time the page's data is read. Never send user lists, private configuration values, or another user's records in the public panel metadata. The community build ships with sample data only. Household-specific companion applications and credentials are separate.
 
 ## Verify a release
 

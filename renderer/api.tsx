@@ -56,8 +56,8 @@ export function registerPage(recipe: Recipe) {
   if (!/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(recipe.path)) throw Error('Use an absolute panel or subpage path')
   if (registry.has(recipe.path)) throw Error('That page already has a renderer')
   registry.set(recipe.path,recipe)
-  window.dispatchEvent(new Event('ui-layer-pages'))
-  return () => { registry.delete(recipe.path); window.dispatchEvent(new Event('ui-layer-pages')) }
+  window.dispatchEvent(new Event('home-reactor-pages'))
+  return () => { registry.delete(recipe.path); window.dispatchEvent(new Event('home-reactor-pages')) }
 }
 
 export const Context = createContext<PageProps|null>(null)
@@ -80,8 +80,8 @@ export function withParam(key:string,value?:string, url=location.href) {
   else u.searchParams.delete(key)
   return u.pathname+u.search+u.hash
 }
-export function original() { navigate(withParam('ui_layer','off')) }
-export function settings() { navigate(withParam('ui_layer','settings')) }
+export function original() { navigate(withParam('home_reactor','off')) }
+export function settings() { navigate(withParam('home_reactor','settings')) }
 export const ws = (h:HomeAssistant,type:string,args?:Record<string,unknown>)=> hassAccess(()=>h).callWS(type,args)
 export const words = (s:string) => s.replace(/[_-]+/g,' ').replace(/^./,s=>s.toUpperCase())
 export const domain = (e:Entity) => e.entity_id.split('.')[0]

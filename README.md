@@ -25,18 +25,19 @@ Open the local URL printed by Vite. Toggle **Living room lights**, press **Ctrl+
 
 ## Install in Home Assistant
 
-1. Back up your configuration. Copy [the entire `ui_layer` folder](custom_components/ui_layer) to `/config/custom_components/ui_layer/`. The built JavaScript is included.
-2. **Choose one** setup method. For an opt-in trial, add this to `configuration.yaml` before restarting:
+1. Back up your configuration. Copy [the entire `home_reactor` folder](custom_components/home_reactor) to `/config/custom_components/home_reactor/`. The built JavaScript is included.
+2. Restart Core, then choose **Settings → Devices & services → Add integration → Home Reactor**. Or, instead of using the setup screen, add this to `configuration.yaml` before restarting:
 
    ```yaml
-   ui_layer:
+   home_reactor:
      default_for_all: false
    ```
 
-   To start enabled for **every account**, skip YAML, restart Core and choose **Settings → Devices & services → Add integration → Home Reactor**.
-3. Restart Core if you used YAML. Refresh your browser. In **Profile → Renderer**, turn on **Use React renderer**. Choose Auto, Light or Dark and expand a dashboard to switch individual views.
+3. Refresh your browser. **The renderer starts off.** In **Profile → Renderer**, turn on **Use React renderer** for this account and browser. Choose Auto, Light or Dark and expand a dashboard to switch individual views.
 
-**Need the native interface?** Open `/config?ui_layer=off` directly in a new tab. [Recovery, removal and upgrade notes](docs/renderer.md#rollout-and-recovery)
+Set `default_for_all: true` only if you want every account to start enabled. Saved browser choices take priority.
+
+**Need the native interface?** Open `/config?home_reactor=off` directly in a new tab. [Recovery, removal and upgrade notes](docs/renderer.md#rollout-and-recovery)
 
 ## Replace one page
 
@@ -47,6 +48,8 @@ import '../examples/garden'
 ```
 
 The [Garden example](examples/garden.tsx) filters the current account’s lights and uses the built-in controls. Remove the import to undo it. For your own view, follow the [page recipe and extension API](docs/renderer.md#write-a-page). Rebuild before copying changes to Home Assistant.
+
+Using a coding agent? Point it at the [Home Reactor skill](skills/home-reactor/SKILL.md) or copy `skills/home-reactor` to its skills directory. It works against the fictional preview and needs no access to your home.
 
 ## Adopt it in your app
 
@@ -75,18 +78,29 @@ The grid stacks on narrow screens. The stylesheet sets document-wide tokens and 
 
 **Will all my cards look different?** Simple tiles, headings and groups can be converted. Complex cards go through Home Assistant’s helpers. Unsupported views stay native. [Compatibility details](docs/renderer.md#what-changes)
 
-**Why `ui_layer`?** That’s the original integration ID. Keeping it preserves YAML, page links, browser preferences and the `window.uiLayer` API. Preferences are per account and browser.
+**Which name goes where?** Use `home_reactor` in Home Assistant and YAML, `home-reactor` for the package, and `window.homeReactor` for extensions. Version 0.4 changes all pre-release identifiers. Back up before switching; there are no compatibility aliases.
 
-**What’s tested?** The sample runs in Chromium at 390, 820 and 1440 px in both themes. It exercises navigation, account changes, permissions and recovery against a simulated host. This is not a compatibility guarantee for a particular Core version. The interface is English and uses modern CSS `light-dark()`, native dialogs and shadow DOM.
+## Compatibility
+
+These Core/frontend pairs passed isolated Python 3.14 startup checks with empty YAML, explicit enablement and setup through a config entry. The checks verify the frontend module URL, HTTP asset bytes and config-entry unload. They do not exercise every dashboard or card.
+
+| Core | Frontend | Isolated checks |
+| --- | --- | --- |
+| 2026.12.3 | 20261125.7 | Passed |
+| 2026.12.2 | 20261125.5 | Passed |
+| 2026.11.3 | 20261028.8 | Passed |
+| 2026.10.4 | 20260930.5 | Passed |
+
+The browser suite uses a simulated host at 390, 820 and 1440 px in light and dark. CI targets Chromium, Firefox and WebKit. WebKit is not a physical Safari test. The English interface needs CSS `light-dark()`, constructable stylesheets, native dialogs and shadow DOM.
 
 ## Security
 
-Only load trusted pages and custom cards. They run with the signed-in browser’s privileges. Enforce access on the server. Strict content security policies may block injected styles or embedded fonts. Keep private dashboard exports, credentials and real screenshots out of issues and bundles.
+Only load trusted pages and custom cards. They run with the signed-in browser’s privileges. Enforce access on the server. The renderer uses local fonts and constructed stylesheets. See [content security policy](docs/renderer.md#content-security-policy) for limits. Keep private dashboard exports, credentials and real screenshots out of issues and bundles.
 
 ## Contribute
 
-Run `npm run build` then `npm test`. Use Chrome or Chromium, or install the Playwright browser with `npx playwright install chromium`. See [Contributing](CONTRIBUTING.md) and the [release checks](docs/renderer.md#verify-a-release).
+Run `npm run build` then `npm test`. For the browser matrix, run `npx playwright install chromium firefox webkit` and set `BROWSER` to each engine name before running the tests. See [Contributing](CONTRIBUTING.md) and the [release checks](docs/renderer.md#verify-a-release).
 
 ## License
 
-[MIT](LICENSE). Bundled dependencies and fonts retain their [third-party notices](custom_components/ui_layer/THIRD_PARTY_NOTICES.txt).
+[MIT](LICENSE). Bundled dependencies and fonts retain their [third-party notices](custom_components/home_reactor/THIRD_PARTY_NOTICES.txt).

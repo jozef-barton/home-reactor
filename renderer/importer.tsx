@@ -1,7 +1,12 @@
-import {createContext,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
+import {Component,createContext,memo,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {ChevronLeft} from 'lucide-react'
 import {navigate,NativeHass,original,useLoad,usePage,ws,State,words,type HomeAssistant,type PageProps} from './api'
-import {EntityRow,Heading,Section} from './components'
+import {Heading,Section} from './components'
+import {sameJSON} from '../src/core/format'
+import {interpret} from '../src/cards/model'
+import type {Dispatch} from '../src/cards/actions'
+import {bindings,dataFor,dispatchFor} from './card-binding'
+import {ReactCard} from './cards'
 
 type Managed = {entity?:string;visibility?:unknown[];disabled?:boolean}
 type Card = Managed & {
@@ -33,46 +38,65 @@ export function fetchDashboard(h:HomeAssistant,id:string):Promise<Dashboard>{
 export const viewPath=(panel:string,v:View,i:number)=>'/'+panel+'/'+encodeURIComponent(v.path||String(i))
 export const viewTitle=(v:View,i:number)=>v.title||(v.path?words(v.path):'View '+(i+1))
 export function visible(v:View,h:HomeAssistant) {
-  return v.visible===undefined||v.visible===true||(Array.isArray(v.visible)&&v.visible.some(rule=>rule.user===h.user.id))
+  return !!v&&typeof v==='object'&&!Array.isArray(v)&&(v.title===undefined||typeof v.title==='string')&&
+    (v.path===undefined||typeof v.path==='string')&&
+    (v.visible===undefined||v.visible===true||(Array.isArray(v.visible)&&v.visible.some(rule=>rule?.user===h.user.id)))
 }
 
 const plain=(card:object,fields:string[])=>Object.keys(card).every(k=>fields.includes(k))
-// Keep actions, templates, formatting, features and confirmations in HA's renderer.
-export function convert(card:Card) {
+// Containers own visibility and layout. The shared interpreter classifies leaves.
+function container(card:Card) {
   const layout=['type','grid_options','view_layout','visibility','disabled']
-  if (card.type==='heading'&&plain(card,[...layout,'heading','heading_style'])) return 'heading'
-  if (['entity','tile'].includes(card.type)&&card.entity&&plain(card,[...layout,'entity','name'])) return 'single'
-  if (card.type==='entities'&&Array.isArray(card.entities)&&card.show_header_toggle===false&&
-    plain(card,[...layout,'title','entities','show_header_toggle'])&&
-    card.entities.every(row=>typeof row==='string'||(row?.entity&&plain(row,['entity','name']))))return 'list'
-  if (['horizontal-stack','vertical-stack','grid'].includes(card.type)&&Array.isArray(card.cards)&&plain(card,[...layout,'title','cards','columns','square']))return 'group'
+  if (['horizontal-stack','vertical-stack','grid'].includes(card.type)&&Array.isArray(card.cards)&&
+    (card.title===undefined||typeof card.title==='string')&&plain(card,[...layout,'title','cards','columns','square']))return 'group'
   if (card.type==='conditional'&&card.card&&Array.isArray(card.conditions)&&card.conditions.length&&
     card.conditions.every(c=>c&&typeof c==='object'&&'condition' in c&&typeof c.condition==='string')&&
     plain(card,[...layout,'conditions','card']))return 'conditional'
-  return 'native'
+  return 'leaf'
+}
+
+function classify(card:Card,host:HomeAssistant){
+  const model=interpret(card,bindings(host))
+  if(model)return {kind:'react' as const,model}
+  const reason=card.type.startsWith('custom:')?'custom resource':
+    card.entity&&!host.states[card.entity]?'missing entity':'unsupported options or controls'
+  return {kind:'native' as const,reason}
 }
 
 const panelView=(v:View)=>v.type==='panel'||v.panel===true
 const picture=(c:Card)=>['picture','picture-entity','picture-glance'].includes(c.type)
-const containsPhoto=(c:Card):boolean=>picture(c)||(convert(c)==='group'&&c.cards!.some(containsPhoto))
+const containsPhoto=(c:Card):boolean=>picture(c)||(container(c)==='group'&&c.cards!.some(containsPhoto))
 
-// Only handle a condition if we own the wrapper at that exact level. In particular, never pass
-// a condition buried inside an opaque custom card to a bare element factory. Column conditions
-// depend on HA's own grid measurements, so leave those views intact as well.
+// Only inspect visibility on wrappers we own. A custom element owns its nested
+// configuration; a field named "visibility" there may have unrelated semantics.
 function supported(view:View) {
+  try{return validLayout(view)}catch{return false}
+}
+function validLayout(view:View) {
   if (view.strategy||!['sections','masonry','sidebar','panel',undefined].includes(view.type)) return false
+  for(const label of [view.sidebar?.content_label,view.sidebar?.sidebar_label,view.back_path]){
+    if(label!==undefined&&typeof label!=='string')return false
+  }
+  if(view.footer?.max_width!==undefined&&typeof view.footer.max_width!=='number')return false
   if (panelView(view)&&((view.cards?.length||0)>1||view.sections?.length)) return false
   if (view.cards?.length&&view.sections?.length) return false
-  const managed=new Set<object>()
-  const badges=(items:Badge[]=[])=>items.forEach(b=>{if(b&&typeof b==='object')managed.add(b)})
+  const managed=new Set<Managed>()
+  const conditions:unknown[]=[]
+  const badges=(items:Badge[]=[])=>items.forEach(b=>{
+    if(b&&typeof b==='object'){
+      if(b.type!==undefined&&typeof b.type!=='string')throw Error('Invalid badge type')
+      managed.add(b)
+    }
+  })
   const card=(c?:Card)=>{
     if(!c)return
+    if(typeof c.type!=='string')throw Error('Invalid card type')
     managed.add(c)
-    if(convert(c)==='group')c.cards!.forEach(card)
-    if(convert(c)==='conditional')card(c.card)
+    if(container(c)==='group')c.cards!.forEach(card)
+    if(container(c)==='conditional'){conditions.push(c.conditions);card(c.card)}
   }
   const section=(s:Group):boolean=>{
-    if(!s||s.strategy||(s.type&&s.type!=='grid'))return false
+    if(!s||s.strategy||(s.type&&s.type!=='grid')||(s.title!==undefined&&typeof s.title!=='string'))return false
     managed.add(s)
     s.cards?.forEach(card)
     badges(s.badges)
@@ -86,17 +110,23 @@ function supported(view:View) {
   if(view.sections?.some(s=>!section(s))||view.sidebar?.sections?.some(s=>!section(s)))return false
   const safe=(value:unknown):boolean=>{
     if(!value||typeof value!=='object')return true
-    if('visibility' in value&&(!managed.has(value)||!Array.isArray(value.visibility)))return false
     if('condition' in value&&value.condition==='view_columns')return false
     return Object.values(value).every(safe)
   }
-  return safe(view)
+  for(const item of managed){
+    if(!item||typeof item!=='object'||('visibility' in item&&!Array.isArray(item.visibility))||
+       ('disabled' in item&&typeof item.disabled!=='boolean'))return false
+    conditions.push(item.visibility)
+  }
+  return safe(conditions)
 }
 
 // Preview routing without instantiating cards, subscribing or exposing gated contents.
 export function inventory(view:View,hass:HomeAssistant) {
+  if(!supported(view))return null
   const react:string[]=[], native:string[]=[]
-  let gated=false
+  let gated=false,simplified='theme' in view||'max_columns' in view
+  const reasons=new Set<string>()
   const skip=(item:Managed)=>{
     if(item.disabled)return true
     if(!item.visibility?.length)return false
@@ -105,27 +135,27 @@ export function inventory(view:View,hass:HomeAssistant) {
   }
   const visit=(c?:Card)=>{
     if(!c||skip(c))return
-    const kind=convert(c)
+    if('grid_options' in c||'view_layout' in c||'square' in c)simplified=true
+    const kind=container(c)
     if(kind==='conditional'){gated=true;return}
     if(kind==='group'){c.cards!.forEach(visit);return}
-    const missing=kind==='single'?!hass.states[c.entity!]:kind==='list'&&
-      c.entities!.some(row=>!hass.states[typeof row==='string'?row:row.entity!])
-    const target=kind==='native'||missing?native:react
-    target.push(c.type)
+    const plan=classify(c,hass)
+    if(plan.kind==='native'){native.push(c.type);reasons.add(`${c.type}: ${plan.reason}`)}
+    else react.push(c.type)
   }
   const group=(g:Group)=>{
     if(skip(g))return
+    if('column_span' in g||'grid_options' in g)simplified=true
     g.cards?.forEach(visit)
     g.sections?.forEach(group)
     g.badges?.forEach(b=>{if(typeof b==='string'||(b&&!skip(b)))native.push('badge')})
   }
   try {
-    if(!supported(view))return null
     visit(view.header?.card)
     group({cards:view.cards,sections:view.sections,badges:view.badges})
     if(view.sidebar)group(view.sidebar)
     visit(view.footer?.card)
-    return {react,native,gated}
+    return {react,native,gated,simplified,reasons:[...reasons]}
   } catch {return null}
 }
 
@@ -136,7 +166,7 @@ async function loadHelpers() {
   if(!env.loadCardHelpers)throw Error('No dashboard helpers')
   return env.loadCardHelpers()
 }
-const Runtime=createContext<{helpers:()=>Promise<Helpers>;fallback:()=>void}|null>(null)
+const Runtime=createContext<{helpers:()=>Promise<Helpers>;styles:()=>Promise<void>;fallback:()=>void}|null>(null)
 
 function Gate({item,children}:{item:Managed;children:ReactNode}) {
   if(item.disabled)return null
@@ -154,7 +184,7 @@ function Conditional({item,children}:{item:Managed;children:ReactNode}) {
     if(value===undefined||('state' in rule)===('state_not' in rule))return
     const expected='state' in rule?rule.state:'state_not' in rule?rule.state_not:null
     const values=Array.isArray(expected)?expected:[expected]
-    if(!values.length||values.some(v=>typeof v!=='string'))return
+    if(!values.length||values.some(v=>typeof v!=='string'||/^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/i.test(v)))return
     return values.includes(value)===('state' in rule)
   })
   if(results.every(r=>r!==undefined))return results.every(Boolean)?children:null
@@ -199,15 +229,15 @@ function usesCardMod(value:unknown):boolean {
 }
 
 function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;panel?:boolean}) {
-  const hass=useContext(NativeHass)!,{helpers,fallback}=useContext(Runtime)!
+  const hass=useContext(NativeHass)!,{helpers,fallback,styles}=useContext(Runtime)!
   const latest=useRef(hass),root=useRef<HTMLDivElement>(null)
   const [revision,rebuild]=useState(0)
   const [unsupported,setUnsupported]=useState(false)
   useLayoutEffect(()=>{
     latest.current=hass
     const el=root.current?.firstElementChild as Embedded|null
-    if(el)try{el.hass=hass}catch{fallback()}
-  },[hass,fallback])
+    if(el)try{el.hass=hass}catch{el.remove();setUnsupported(true)}
+  },[hass])
   useLayoutEffect(()=>{
     let active=true, el:Embedded|undefined, timer:number|undefined
     const mount=root.current!
@@ -218,27 +248,22 @@ function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;pan
         if(panel)el.layout='panel'
         el.preview=false
         el.hass=latest.current
-      }catch{fallback()}
+      }catch{unavailable()}
     }
     const retry=(event:Event)=>{
       event.stopPropagation()
       if(active)rebuild(v=>v+1)
     }
-    const unavailable=()=>{if(active)setUnsupported(true)}
+    const unavailable=()=>{if(active){mount.replaceChildren();setUnsupported(true)}}
     setUnsupported(false)
     helpers().then(async api=>{
-      if(!customElements.get('card-mod')&&usesCardMod(config)){
-        // Styling is optional: an absent resource should not hide usable controls.
-        // Avoid retaining a whenDefined callback indefinitely on missing resources.
-        for(let i=0;i<30&&active&&!customElements.get('card-mod');i++){
-          await new Promise(resolve=>setTimeout(resolve,100))
-        }
-      }
+      if(!customElements.get('card-mod')&&usesCardMod(config))await styles()
       if(!active)return
-      const copy=structuredClone(config)
-      try {el=badge?api.createBadgeElement?.(copy):api.createCardElement(copy)}
-      catch {unavailable();return}
-      if(!el){unavailable();return}
+      try {
+        const copy=structuredClone(config)
+        el=badge?api.createBadgeElement?.(copy):api.createCardElement(copy)
+      }catch {unavailable();return}
+      if(!(el instanceof HTMLElement)){el=undefined;unavailable();return}
       // A lazy custom element can start as a hidden error card. HA emits ll-rebuild on
       // registration, and ll-upgrade when a built-in element receives its implementation.
       el.addEventListener('ll-rebuild',retry,{once:true})
@@ -248,10 +273,12 @@ function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;pan
         else unavailable()
         return
       }
-      if(panel)el.layout='panel'
-      el.preview=false
-      el.hass=latest.current
-      mount.replaceChildren(el)
+      try {
+        if(panel)el.layout='panel'
+        el.preview=false
+        el.hass=latest.current
+        mount.replaceChildren(el)
+      }catch{unavailable()}
     }).catch(()=>{if(active)fallback()})
     return ()=>{
       active=false
@@ -260,7 +287,7 @@ function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;pan
       el?.removeEventListener('ll-upgrade',upgrade)
       mount.replaceChildren()
     }
-  },[config,badge,panel,revision,helpers,fallback])
+  },[config,badge,panel,revision,helpers,fallback,styles])
   const extra=picture(config)?' importPhoto':config.type==='markdown'?' importMarkdown':''
   return <>
     <div className={badge?'importBadge':'nativeCard importNative'+extra} hidden={unsupported} ref={root}/>
@@ -279,28 +306,48 @@ function Badges({items,scroll=false}:{items?:Badge[];scroll?:boolean}) {
   </div>
 }
 
+class CardGuard extends Component<{card:Card;children:ReactNode},{failed:boolean}>{
+  state={failed:false}
+  static getDerivedStateFromError(){return {failed:true}}
+  componentDidUpdate(prev:{card:Card}){if(this.state.failed&&prev.card!==this.props.card)this.setState({failed:false})}
+  render(){
+    return this.state.failed?<div className="card" role="alert">Card unavailable. <button className="link" onClick={original}>Open original</button></div>:this.props.children
+  }
+}
+
 function CardView({card,panel=false}:{card:Card;panel?:boolean}) {
-  const {hass}=usePage(),kind=convert(card)
-  let content:ReactNode
-  if(kind==='heading')content=<h2 className="groupTitle">{card.heading}</h2>
-  else if(kind==='conditional')content=<Conditional item={{visibility:card.conditions}}>
+  return <Gate item={card}><CardGuard card={card}><CardBody card={card} panel={panel}/></CardGuard></Gate>
+}
+
+const BoundView=memo(ReactCard)
+function Leaf({card,panel}:{card:Card;panel:boolean}){
+  const page=usePage(),host=page.hass
+  const latest=useRef(page)
+  useLayoutEffect(()=>{latest.current=page})
+  const dispatch=useMemo<Dispatch>(()=>command=>dispatchFor(latest.current)(command),[])
+  const data=useMemo(()=>dataFor(host),[host.connection])
+  // Single-entity cards can skip unrelated state updates.
+  const source=card.entity&&!card.entities?host.states[card.entity]:host.states
+  const plan=useMemo(()=>classify(card,host),[card,source,host.connected,host.entities,host.formatEntityState])
+  if(plan.kind==='native')return <Native config={card} panel={panel}/>
+  return <BoundView key={card.type+':'+(plan.model.rows[0]?.id||'')} model={plan.model} data={data} dispatch={dispatch}/>
+}
+
+function CardBody({card,panel}:{card:Card;panel:boolean}) {
+  const kind=container(card)
+  if(kind==='conditional')return <Conditional item={{visibility:card.conditions}}>
     <CardView card={card.card!}/>
   </Conditional>
-  else if(kind==='group'){
+  if(kind==='group'){
     const stacked=card.type==='vertical-stack'
     const columns=card.type==='horizontal-stack'?card.cards!.length:Number(card.columns)||3
-    content=<div className={stacked?'stack importStack':'importCards'}
+    return <div className={stacked?'stack importStack':'importCards'}
       style={stacked?undefined:{gridTemplateColumns:'repeat('+Math.max(1,Math.min(12,Math.floor(columns)))+',minmax(0,1fr))'}}>
       {card.title&&<h2 className="groupTitle">{card.title}</h2>}
       {card.cards!.map((child,i)=>child&&<CardView key={i} card={child}/>)}
     </div>
-  } else if(kind==='single'||kind==='list'){
-    const rows=kind==='list'?card.entities!.map(r=>typeof r==='string'?{entity:r}:r):[card]
-    if(rows.every(r=>r.entity&&hass.states[r.entity]))content=<Section title={card.title}>
-      {rows.map((row,i)=><EntityRow key={i} entity={hass.states[row.entity!]} label={row.name} readOnly={card.type==='entity'}/>)}
-    </Section>
   }
-  return <Gate item={card}>{content||<Native config={card} panel={panel}/>}</Gate>
+  return <Leaf card={card} panel={panel}/>
 }
 
 function Groups({items}:{items:Group[]}) {
@@ -316,7 +363,7 @@ function ViewNav({views,id,current}:{views:View[];id:string;current:number}) {
   const {hass}=usePage()
   const nav=useRef<HTMLElement>(null)
   const view=views[current]
-  const links=views.map((v,i)=>({v,i})).filter(({v})=>!v.subview&&visible(v,hass))
+  const links=views.map((v,i)=>({v,i})).filter(({v})=>visible(v,hass)&&!v.subview)
   useLayoutEffect(()=>{
     const el=nav.current, active=el?.querySelector<HTMLElement>('[aria-current]')
     if(!el||!active)return
@@ -341,14 +388,31 @@ export function KeepPanel({show}:{show:Show}){
 }
 
 function DashboardView({views,id,current,title,show}:{views:View[];id:string;current:number;title:string;show:Show}) {
-  const [failed,setFailed]=useState(false)
   const view=views[current],{header,footer,sidebar}=view
+  const [failed,setFailed]=useState<View>()
+  const [retry,retryHelpers]=useState(0)
+  useEffect(()=>{
+    if(failed!==view||typeof (window as Window & {loadCardHelpers?:unknown}).loadCardHelpers==='function')return
+    const timer=setInterval(()=>{
+      if(typeof (window as Window & {loadCardHelpers?:unknown}).loadCardHelpers==='function'){
+        clearInterval(timer);retryHelpers(n=>n+1);setFailed(undefined)
+      }
+    },1000)
+    return ()=>clearInterval(timer)
+  },[failed,view])
   const runtime=useMemo(()=>{
     let request:Promise<Helpers>|undefined
-    return {helpers:()=>request??=loadHelpers(),fallback:()=>setFailed(true)}
-  },[])
+    let ready:Promise<void>|undefined
+    function styles(){
+      return ready??=new Promise<void>(resolve=>{
+        const timer=setTimeout(resolve,3000)
+        customElements.whenDefined('card-mod').then(()=>{clearTimeout(timer);resolve()})
+      })
+    }
+    return {helpers:()=>request??=loadHelpers(),styles,fallback:()=>setFailed(view)}
+  },[view,retry])
   const safe=useMemo(()=>supported(view),[view])
-  if(failed||!safe)return <KeepPanel show={show}/>
+  if(failed===view||!safe)return <KeepPanel show={show}/>
   const panel=panelView(view),gallery=panel&&view.cards?.some(containsPhoto)
   const badges=<Badges items={view.badges} scroll={header?.badges_wrap==='scroll'}/>
   const body=<div className={panel?'importPanel'+(gallery?' importGallery':''):'importGrid'}>
@@ -358,6 +422,7 @@ function DashboardView({views,id,current,title,show}:{views:View[];id:string;cur
     <div className="importPage stack">
       {panel||header?.card?<h1 className="importTitle">{title}</h1>:<Heading title={title}/>}
       <ViewNav views={views} id={id} current={current}/>
+      <div className="importView stack" key={current}>
       {(header?.card||!!view.badges?.length)&&<div className={'importHeader '+(header?.layout||'responsive')}>
         {header?.badges_position==='top'&&badges}
         {header?.card&&<CardView card={header.card}/>}
@@ -370,13 +435,14 @@ function DashboardView({views,id,current,title,show}:{views:View[];id:string;cur
       {footer?.card&&<div className="importFooter" style={{maxWidth:footer.max_width||600}}><CardView card={footer.card}/></div>}
       {!view.cards?.length&&!view.sections?.length&&!header?.card&&!view.badges?.length&&!footer?.card&&!sidebar?.sections?.length&&
         <Section><p>This view has no cards.</p><button className="link" onClick={original}>Edit in Home Assistant</button></Section>}
+      </div>
     </div>
   </Runtime.Provider>
 }
 
 export function Imported({panel,path,title,hass,show,classic}:PageProps & {show:Show;classic:string[]}) {
   const id=panel.url_path
-  const result=useLoad(id+':'+hass.connected,()=>fetchDashboard(hass,id))
+  const result=useLoad(id,()=>fetchDashboard(hass,id),hass.connection,{equal:sameJSON,paused:hass.connected===false})
   useEffect(()=>{
     let done=false,stop:(()=>void)|undefined
     const conn=hass.connection as typeof hass.connection & {subscribeEvents?:(cb:(ev:{data?:{url_path?:string}})=>void,event:string)=>Promise<()=>void>}
@@ -387,14 +453,14 @@ export function Imported({panel,path,title,hass,show,classic}:PageProps & {show:
   const keep=<KeepPanel show={show}/>
   if(result.failed)return keep
   return <State result={result}>{data=>{
-    if(!data?.views?.length||data.strategy||path.split('/').length>3)return keep
-    const views=data.views.filter(Boolean)
+    if(!Array.isArray(data?.views)||!data.views.length||data.strategy||path.split('/').length>3)return keep
+    const views=data.views
     let slug:string
     try{slug=decodeURIComponent(path.split('/')[2]||'')}catch{return keep}
-    let current=!slug?views.findIndex(v=>!v.subview&&visible(v,hass)):views.findIndex(v=>v.path===slug)
+    let current=!slug?views.findIndex(v=>visible(v,hass)&&!v.subview):views.findIndex(v=>v?.path===slug)
     if(current<0&&/^\d+$/.test(slug))current=Number(slug)
     const view=views[current]
     if(!view||!visible(view,hass)||classic.includes(viewPath(id,view,current)))return keep
-    return <DashboardView key={current} views={views} id={id} current={current} title={title} show={show}/>
+    return <DashboardView views={views} id={id} current={current} title={title} show={show}/>
   }}</State>
 }

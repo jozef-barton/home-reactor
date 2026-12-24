@@ -21,6 +21,19 @@ The heading and simple entity row were React controls. Home Assistant created th
 
 **Recovery:** An unregistered custom card produced an inline message alongside a working heading. **Open original** restored the same dashboard and selected view. HA still reports the missing resource until it is installed. A custom view type stayed with HA automatically. Opening the working dashboard with `?home_reactor=off` loaded the original cards without mounting Home Reactor. See also [recovery and the simulated corpus](renderer.md#dashboard-compatibility).
 
+## History cost
+
+In a separate view the gauge, button, glance, sensor line and plain Markdown rendered as five React cards, with zero hosted elements in the overlay. The meter read 18, recorder data drew the React line and the button opened HA's more-info dialog.
+
+The original HA panel stays mounted behind the overlay. In fresh Chromium tabs the test counted outgoing history commands at startup on the Core/frontend pair above:
+
+| Fixture | Original only (`?home_reactor=off`) | Hybrid |
+| --- | --- | --- |
+| One hosted `history-graph` | 1 HA graph, 1 `history/stream` | 2 HA graphs, 2 `history/stream` |
+| One reinterpreted sensor line | 1 HA graph, 1 `history/stream` | 1 hidden HA graph, 1 `history/stream` plus 1 React `history/history_during_period` |
+
+These counts measure startup requests, not ongoing bandwidth. The React history query refreshes every two minutes while visible. For a history-heavy view, switch that view to the original in Renderer settings to avoid the extra work.
+
 ## Repeat locally
 
 Use Node 24+, `npm ci`, `npx playwright install chromium` and `npm run build`. In a disposable Linux Python 3.14 environment with C/C++ build tools and Python headers, install:
@@ -33,4 +46,4 @@ python -m pip install homeassistant==2026.12.2 home-assistant-frontend==20261125
 
 From the repository root run `npm run test:cards`. Set `HA_PYTHON` to the absolute Python executable if it is not `python3`. On Windows the test launches Python through the default WSL distribution; use a Linux executable path. Core can install additional requirements during bootstrap.
 
-This opt-in test runs [the browser checks](../tests/cards.mjs) against [temporary Core](../tests/ha_cards.py). It downloads the first five release assets and last three tagged JS files directly from upstream, verifies all eight SHA-256 pins, then serves them on loopback. To reuse local copies set `CARD_FIXTURES` in the Python environment to a directory outside the checkout with those exact filenames and bytes. The test uses no existing HA session. No community bundles are included in the repository or packages. Project licenses above refer to the tagged repositories, not a grant to redistribute embedded dependencies.
+This integration test runs [the browser checks](../tests/cards.mjs) against [temporary Core](../tests/ha_cards.py). It downloads the first five release assets and last three tagged JS files directly from upstream, verifies all eight SHA-256 pins, then serves them on loopback. To reuse local copies set `CARD_FIXTURES` in the Python environment to a directory outside the checkout with those exact filenames and bytes. The test uses no existing HA session. No community bundles are included in the repository or packages. Project licenses above refer to the tagged repositories, not a grant to redistribute embedded dependencies.

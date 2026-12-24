@@ -16,7 +16,8 @@ export default defineConfig({
     }
   }],
   build: {
-    lib: {entry:"renderer/host.tsx", formats:["es"], fileName: () => "home-reactor.js"},
+    lib: {entry:{"home-reactor":"renderer/bootstrap.ts",renderer:"renderer/host.tsx"}, formats:["es"], fileName: (_,name) => `${name}.js`},
+    rolldownOptions:{output:{chunkFileNames:'[name].js'}},
     target:"es2022", cssTarget:"chrome125", outDir:"custom_components/home_reactor/www", emptyOutDir:true,
     minify:true, sourcemap:false, reportCompressedSize:true,
   },

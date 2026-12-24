@@ -72,7 +72,7 @@ const connection={
    if(message.type==='todo/item/list')return {items}
    throw new Error('Unknown request')
  },
- async subscribeMessage(cb){queueMicrotask(()=>cb({value:{}}));return ()=>{}},
+ async subscribeMessage(cb,message){window.calls.push(message.type);queueMicrotask(()=>cb({value:{}}));return ()=>{}},
  async subscribeEvents(){return ()=>{}}
 }
 main.hass={
@@ -90,6 +90,6 @@ main.hass={
 main.addEventListener('hass-show-notifications',()=>window.calls.push('notifications'))
 main.addEventListener('hass-more-info',e=>window.calls.push(e.detail.entityId))
 if(params.has('opt-in'))await import('/custom_components/home_reactor/www/home-reactor.js')
-else if(import.meta.env?.DEV)await import('/renderer/host.tsx?default=all')
+else if(import.meta.env?.DEV)await import('/renderer/bootstrap.ts?default=all')
 else await import('/custom_components/home_reactor/www/home-reactor.js?default=all')
 

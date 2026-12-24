@@ -32,7 +32,7 @@ function viewFor(map:Replacement,path:string) {
 }
 
 // A direct bookmark to a disabled view must not fall through to automatic import.
-export function useOriginalSource(h:HomeAssistant,path:string,prefs:Preferences) {
+export function isOriginalSource(h:HomeAssistant,path:string,prefs:Preferences) {
   const source=h.panels[path.split('/')[1]]
   if(source?.component_name!=='lovelace')return false
   for(const panel of Object.values(h.panels)){

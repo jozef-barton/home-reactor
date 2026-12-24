@@ -1,5 +1,8 @@
 import {useState} from 'react'
-import {ArrowLeft, ArrowRight, Check, Plus, Circle} from 'lucide-react'
+import {ArrowLeft, ArrowRight, Check} from 'lucide-react'
+import {interpret} from '../src/cards/model'
+import {bindings,dataFor,dispatchFor} from './card-binding'
+import {TaskList} from './cards'
 import {display,domain,nameOf,navigate,online,original,State,useLoad,usePage,withParam,ws,type Entity,type PageProps} from './api'
 import {EntityList,Heading,Original,Search,Section,Segments} from './components'
 import {entities,HistoryChart} from './home'
@@ -30,7 +33,7 @@ export function HistoryPage({title,hass:h,moreInfo,panel}:PageProps){
 export function ActivityPage({title,hass:h,moreInfo}:PageProps){
   const [q,setQ]=useState(''), [period,setPeriod]=useState('6 hours')
   const [limit,setLimit]=useState(40)
-  const events=useLoad<any[]>(period+Math.floor(Date.now()/60000),()=>ws(h,'logbook/get_events',{start_time:new Date(Date.now()-parseInt(period)*36e5).toISOString()}))
+  const events=useLoad<any[]>(period,()=>ws(h,'logbook/get_events',{start_time:new Date(Date.now()-parseInt(period)*36e5).toISOString()}),h.connection,{interval:60000,paused:h.connected===false})
   return <><Heading title={title}><Segments values={['1 hour','6 hours','24 hours']} current={period} choose={setPeriod} label="Time period"/></Heading>
     <Search value={q} onChange={setQ} label="Search activity"/>
     <Section><State result={events}>{rows=>{
@@ -44,30 +47,13 @@ export function ActivityPage({title,hass:h,moreInfo}:PageProps){
     }}</State></Section></>
 }
 
-type Task={uid:string;summary:string;status:string}
 function Tasks({list}:{list:Entity}){
-  const {hass:h}=usePage()
+  const page=usePage(),h=page.hass
   const id=list.entity_id
-  const [text,setText]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(false)
-  const result=useLoad<Task[]>(id+(list.last_updated||'')+Math.floor(Date.now()/60000),async()=>(await ws(h,'todo/item/list',{entity_id:id})).items)
-  const update=async(item?:Task)=>{
-    if(busy||(!item&&!text.trim()))return
-    setBusy(true);setError(false)
-    try{
-      await h.callService('todo',item?'update_item':'add_item',item?{item:item.uid,status:item.status==='completed'?'needs_action':'completed'}:{item:text.trim()},{entity_id:id})
-      if(!item)setText('')
-      result.retry()
-    }catch{setError(true)}finally{setBusy(false)}
-  }
-  if(!online(list))return <Section><p>This list is offline.</p></Section>
-  const canAdd=!!(list.attributes.supported_features&1),canEdit=!!(list.attributes.supported_features&4)
+  const detail=interpret({type:'todo-list',entity:id},bindings(h))?.detail
+  if(!online(list)||h.connected===false||detail?.kind!=='tasks')return <Section><p>This list is offline.</p></Section>
   return <Section title={nameOf(list)}>
-    {canAdd&&<form className="toolbar" onSubmit={e=>{e.preventDefault();void update()}}><input placeholder="New item" aria-label="New item" value={text} disabled={busy} onChange={e=>setText(e.target.value)}/><button className="primary" disabled={busy||!text.trim()}><Plus/>Add</button></form>}
-    {error&&<p role="alert">Couldn’t update the list. Try again.</p>}
-    <State result={result}>{items=>items.length?<>{[false,true].map(done=>{
-      const group=items.filter(item=>(item.status==='completed')===done)
-      return group.length?<div key={String(done)}><h3>{done?'Completed':'To do'} · {group.length}</h3>{group.map(item=><button key={item.uid} className="rowMain item" role="checkbox" aria-checked={done} disabled={busy||!canEdit} onClick={()=>update(item)}>{done?<Check/>:<Circle/>}{item.summary}</button>)}</div>:null
-    })}</>:<p className="empty">Nothing on this list yet.</p>}</State>
+    <TaskList id={id} detail={detail} load={dataFor(h).tasks} dispatch={dispatchFor(page)}/>
   </Section>
 }
 export function Todo({title,hass:h}:PageProps){

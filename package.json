@@ -9,6 +9,8 @@
     "./kit": "./src/kit/index.ts",
     "./lite": "./src/lite.ts",
     "./vanilla": "./src/vanilla.js",
+    "./vanilla-cards": "./src/vanilla-cards.js",
+    "./cards": "./src/cards/model.ts",
     "./vite": "./scripts/token-fallback.mjs",
     "./design-system/*": "./design-system/*"
   },
@@ -20,8 +22,8 @@
   ],
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "check": "node scripts/check-boundary.mjs && tsc --noEmit",
-    "build": "npm run check && vite build",
+    "check": "node scripts/check-boundary.mjs && tsc --noEmit && node tests/classifier.mjs",
+    "build": "npm run check && node scripts/build-cards.mjs && vite build",
     "pack:lite": "node scripts/pack-lite.mjs",
     "test:consumers": "node tests/consumers.mjs",
     "test:skill": "node tests/skill.mjs && npm run test:consumers",

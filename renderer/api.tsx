@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ComponentType, type ReactNode } from 'react'
 import { hassAccess, type Hass } from '../src/core/hass'
+import {labelWords as words} from '../src/core/format'
 
 export type Entity = {
   entity_id: string
@@ -26,7 +27,7 @@ export interface HomeAssistant extends Hass {
   systemData?: {default_panel?:string}
   themes?: { darkMode?:boolean }
   config: {location_name?: string; time_zone?:string; components?:string[]}
-  entities?: Record<string, {area_id?:string; device_id?:string; hidden?:boolean; entity_category?:string}>
+  entities?: Record<string, {area_id?:string; device_id?:string; hidden?:boolean; entity_category?:string; platform?:string}>
   devices?: Record<string, {area_id?:string; name?:string; name_by_user?:string}>
   areas?: Record<string,{name:string; area_id:string}>
   localize?: (key:string) => string
@@ -85,7 +86,7 @@ export function withParam(key:string,value?:string, url=location.href) {
 export function original() { navigate(withParam('home_reactor','off')) }
 export function settings() { navigate(withParam('home_reactor','settings')) }
 export const ws = (h:HomeAssistant,type:string,args?:Record<string,unknown>)=> hassAccess(()=>h).callWS(type,args)
-export const words = (s:string) => s.replace(/[_-]+/g,' ').replace(/^./,s=>s.toUpperCase())
+export {words}
 export const domain = (e:Entity) => e.entity_id.split('.')[0]
 export const nameOf = (e:Entity) => String(e.attributes.friendly_name || words(e.entity_id.split('.')[1]||domain(e)))
 export const online = (e?:Entity):e is Entity => !!e && e.state!=='unavailable' && e.state!=='unknown'
@@ -105,16 +106,25 @@ export function titleOf(h:HomeAssistant,p:Panel) {
 }
 export type Load<T> = {data?:T; failed?:boolean; retry:()=>void}
 // A changed key never paints results from the previous route, even for a single frame.
-export function useLoad<T>(key:string,load:()=>Promise<T>):Load<T> {
+export function useLoad<T>(key:string,load:()=>Promise<T>,refresh?:unknown,options?:{equal?:(a:T,b:T)=>boolean;paused?:boolean;interval?:number}):Load<T> {
   const [revision,setRevision]=useState(0)
-  const id=JSON.stringify([key,revision])
+  const id=key,{equal,paused,interval}=options||{}
   const [out,set]=useState<{id:string;data?:T;failed?:boolean}>({id:''})
   useEffect(()=>{
+    if(!interval||paused)return
+    const timer=setInterval(()=>{if(!document.hidden)setRevision(r=>r+1)},interval)
+    return ()=>clearInterval(timer)
+  },[id,interval,paused])
+  useEffect(()=>{
+    if(paused)return
     let active=true
-    const timer=setTimeout(()=>{ if(active) {set({id,failed:true});active=false} },20000)
-    Promise.resolve().then(load).then(data=>{ if(active) set({id,data}) },()=>{ if(active) set({id,failed:true}) }).finally(()=>clearTimeout(timer))
+    const fail=()=>{if(active)set({id,failed:true})}
+    const timer=setTimeout(()=>{fail();active=false},20000)
+    Promise.resolve().then(load).then(data=>{
+      if(active)set(old=>old.id===id&&old.data!==undefined&&equal?.(old.data,data)?old:{id,data})
+    },fail).finally(()=>clearTimeout(timer))
     return ()=>{active=false;clearTimeout(timer)}
-  },[id])
+  },[id,revision,refresh,paused])
   return {...(out.id===id?out:{}),retry:()=>setRevision(r=>r+1)}
 }
 export function State<T>({result,children}:{result:Load<T>;children:(data:T)=>ReactNode}) {

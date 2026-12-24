@@ -46,6 +46,7 @@ try {
         copyFileSync(join(installedRoot, 'design-system', file), join(small, file))
       }
       copyFileSync(join(installedRoot, 'src/vanilla.js'), join(small, 'vanilla.js'))
+      copyFileSync(join(installedRoot, 'src/vanilla-cards.js'), join(small, 'vanilla-cards.js'))
       const offline = await browser.newPage({ offline: true, viewport: {width: 390, height: 844} })
       offline.setDefaultTimeout(6000)
       await offline.goto(pathToFileURL(join(small, 'index.html')).href)
@@ -53,6 +54,13 @@ try {
       assert.equal(await offline.locator('.hr-grid').evaluate(el => getComputedStyle(el).display), 'grid')
       const state = offline.locator('hr-state').last()
       assert.equal(await state.textContent(), 'Unavailable')
+      await offline.addScriptTag({url:pathToFileURL(join(small,'vanilla-cards.js')).href})
+      assert(await offline.evaluate(()=>{
+        const root=document.createElement('div')
+        document.body.append(root)
+        return window.HomeReactorCards.renderCard(root,{type:'gauge',entity:'sensor.test'},
+          {states:{'sensor.test':{state:'31'}}}) && root.querySelector('meter').value===31
+      }))
       await state.evaluate(el => { el.hass = { states: { 'sensor.workshop': {state:'21'} } } })
       assert.equal(await state.textContent(), '21')
       await state.evaluate(el => { el.hass = { connected: false } })
@@ -83,7 +91,11 @@ try {
       assert.equal(await page.locator('.hr-grid').evaluate(el => getComputedStyle(el).display), 'grid')
       await page.getByRole('checkbox', { name: 'Desk lamp' }).press('Space')
       await page.getByText('1 light', { exact: true }).waitFor()
-    } else await page.getByText('2 lights', { exact: true }).waitFor()
+    } else {
+      await page.getByRole('button',{name:'Desk lamp · off'}).click()
+      await page.getByRole('button',{name:'Desk lamp · on'}).waitFor()
+      await page.getByText('1 light',{exact:true}).waitFor()
+    }
     assert.deepEqual(errors, [])
     await page.close()
     console.log(`${tier} skill template built and rendered from installed package`)

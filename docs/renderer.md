@@ -6,7 +6,9 @@
 
 Both the setup screen and an empty YAML entry start with the original interface. Each signed-in user can opt in from Profile → Renderer on this browser. Only `default_for_all: true` changes the initial policy. Preferences are local to the browser, origin and account.
 
-For an upgrade, back up the integration directory, configuration and any custom pages. Replace the whole `custom_components/home_reactor` directory, restart Core and refresh the browser. The Python loader, fonts and `www/home-reactor.js` must come from the same build. For an earlier pre-release with a different domain, remove its registration, update extension IDs and reinstall. To roll back, restore the old directory and configuration as a unit and restart.
+For an upgrade, back up the integration directory, configuration and any custom pages. Replace the whole `custom_components/home_reactor` directory, restart Core and refresh the browser. The Python loader and **all** of `www/` must come from the same build. The script and font paths share a version derived from their contents. For an earlier pre-release with a different domain, remove its registration, update extension IDs and reinstall. To roll back, restore the old directory and configuration as a unit and restart.
+
+On an ordinary dashboard, an opted-out account loads only the bootstrap and preference helper (about 2 kB combined before compression). They check navigation, storage and account changes. Opening Profile, Settings or the renderer options loads the React bundle so you can inspect compatibility or opt in. Sidebar subscriptions and summary requests start only on opt-in.
 
 Use **Open original** on a redesigned page to visit Home Assistant’s version. For emergency recovery, load `/config?home_reactor=off` directly in a fresh tab. When that parameter is present at startup the module does nothing for the lifetime of the tab. To remove the integration, remove its config entry or its YAML key, restart and refresh. Remove the directory after disabling it.
 
@@ -25,22 +27,51 @@ For the separate isolated Core run using published community resources and recor
 | Configuration | Observed behavior |
 | --- | --- |
 | Generated strategy (`original-states`), unsupported custom layout | Original panel remains available; no attempt to recreate the generator or layout. |
-| Sections with headings, simple tiles and simple entity lists with header toggle disabled | React sections and rows; cards with custom actions go to HA. |
+| Sections with headings, simple tiles and simple entity lists | React sections and rows. Unsupported controls, structured names and unrecognized actions stay with HA. |
 | Manual dashboard with multiple views | React tabs navigate between visible views. A view restricted to a different account is absent. |
-| Panel with a picture entity and markdown, header and badge | React wrapper with native elements; the picture action is preserved. |
-| Masonry view with history graph, energy distribution, map, calendar and thermostat | Native card factories, in a responsive grid. No guarantee of pixel-identical masonry placement. |
+| Panel with a picture entity and markdown, header and badge | React layout with plain Markdown; badges and unsupported picture options use HA. |
+| Masonry view with history graph, energy distribution, map, calendar and a thermostat with extra features | Native card factories, in a responsive grid. Placement, spans, view themes and square sizing can differ. |
 | Mushroom light, Button Card and Mini Graph Card configurations | Native factory handoff only. Install the corresponding resources in HA. No community bundles are redistributed. |
 | Native element after a state update | The same element receives the new authenticated `hass` object. |
 | State-based conditional card | Absent initially, mounts on match and unmounts when false. Other visibility rules require HA support; if the helper is absent the view stays native. |
 | Missing custom card returning an error element | Inline unavailable message with **Open original**. Sibling cards stay visible. The original may also need the missing resource. |
 
-The importer handles simple `state` and `state_not` comparisons against available entities. Unknown rules are not treated as permission to display a card. If the entire helper API fails, the renderer returns to the original panel. An individual lazy error element can request a rebuild before the six-second timeout. To recover even if the renderer cannot start, load `/config?home_reactor=off` in a fresh tab.
+The importer handles literal `state` and `state_not` comparisons against available entities. Entity references and uncertain rules need a visibility helper; pending content stays absent. If the helper is unavailable, the view returns to the original panel. A single failing card gets inline recovery. A lazy resource can request a rebuild even after the six-second unavailable message appears. To recover even if the renderer cannot start, load `/config?home_reactor=off` in a fresh tab.
+
+## Editable cards
+
+The importer turns a supported configuration into a typed model at runtime. It does not generate a source file per card or change YAML. To customize the installed renderer, edit [ReactCard and its children](../renderer/cards.tsx), then rebuild. `ReadingRow` receives a reading, a callback and a busy flag. The [adapter](../renderer/card-binding.ts) owns formatting, service calls, more-info, navigation and data subscriptions. For a standalone React or Chakra view use `interpret(config, bindings)` from `home-reactor/cards`; an undefined result means the card needs another renderer. The packaged examples use local state.
+
+For plain HTML load [vanilla-cards.js](../src/vanilla-cards.js) as a classic script. Put an element with `id="reading"` in the page and run this in your own script:
+
+```js
+const root = document.getElementById('reading')
+const config = { type: 'gauge', entity: 'sensor.bench', min: 0, max: 40 }
+const states = { 'sensor.bench': { state: '21', attributes: { unit_of_measurement: '°C' } } }
+if (!HomeReactorCards.renderCard(root, config, { states })) {
+  root.textContent = 'Open the original dashboard.'
+}
+```
+
+Supply fresh bindings on each render. Vanilla creates ordinary DOM nodes and accepts optional `dispatch`, `history`, `forecast`, `tasks` and `shoppingList` inputs. It makes no connection and cannot mount an HA fallback by itself. Without a dispatcher its controls are disabled. To customize the generated script in this repository edit [dom.ts](../src/cards/dom.ts) and run `npm run build`. Using the shipped script requires no build.
+
+The [fixed corpus](../tests/common.mjs) includes **one example per family**. On `d0870d0` React handled 4/18 and HA handled 14/18. The current React renderer and standalone vanilla script each handled 18/18. Including seven deliberately advanced configurations, React went from **4/25 (16%) to 18/25 (72%)**. All seven advanced examples still use HA in the integration and return `false` in vanilla. These are fixture counts, not usage statistics or a claim of full feature parity.
+
+| Examples | Scope |
+| --- | --- |
+| Heading, tile, entity, entities, button, glance | Text, state, simple toggles, supported actions. Special rows such as covers and scripts in Entities use HA. |
+| Gauge, sensor | Meter with thresholds; numeric line history. React uses timestamps and keeps extrema per horizontal pixel. |
+| Light, media-control, thermostat | Brightness presets, supported playback controls, single target temperature steps and HVAC modes. Use the original for richer controls. |
+| Weather-forecast, todo-list, shopping-list | Up to five forecast entries; add and complete tasks where supported. Ambiguous shopping lists stay with HA. |
+| Picture, picture-entity, picture-glance, Markdown | Local static images; plain text, headings and bold. Live cameras, templates, HTML and rich formatting stay with HA. |
+
+Tap, hold (Alt+Enter) and double-tap (Shift+Enter) can invoke more-info, toggle, local navigation or a service with data and targets. Simple confirmations require acceptance. Exemptions, unsupported gestures, custom resources, `card_mod` and extra feature configurations go to HA. The compatibility check reports reasons and flags simplified layouts. The original panel remains mounted for recovery; see the [measured history cost](cards.md#history-cost).
 
 ## What changes
 
 * The shell provides navigation, quick search, notifications, appearance, density and a page list. Search includes device names and panel titles. Desktop has a collapsible sidebar. Narrow screens use a drawer.
 * Home, areas, lighting, climate, security, maintenance, sensors, activity, calendars, tasks and settings use live data. Admins can browse devices, integrations, areas, system information, updates, repairs, dashboards, apps, backups, tags, blueprints and voice assistants. Some screens provide a summary with a link to the full native workflow. Examples include media browsing, location maps, account management, energy analysis and automation editing.
-* The importer reads the active dashboard via the signed-in browser's connection. It converts plain headings, tiles, entities and simple groups. Complex actions, custom cards and formatting use Home Assistant card helpers. Panel and section layouts can include badges, headers, footers and visibility rules. Generated strategies, unsupported structures and views with unavailable visibility helpers stay with Home Assistant. Core editing screens retain their built-in workflow. For original custom and ingress panels, turning a page off restores the native navigation around it.
+* The importer reads the active dashboard via the signed-in browser's connection. Panel and section layouts can include badges, headers, footers and visibility rules. Generated strategies, unsupported structures and views with unavailable visibility helpers stay with Home Assistant. Core editing screens retain their built-in workflow. For original custom and ingress panels, turning a page off restores the native navigation around it.
 * The host uses Home Assistant’s current frontend layout and shadow DOM. It does not replace Core files. Future frontend releases may change the layout. Missing host elements leave the original interface available. Always test on a secondary browser after an update.
 * Native dialogs and panels follow the Home Assistant theme. The renderer’s theme setting changes its own surfaces. Embedded same-origin panels can follow the effective theme with `window.parent.homeReactor?.theme?.()` and the `home-reactor-change` event. This version has English copy. The browser must support CSS light-dark(), dialog and shadow DOM.
 

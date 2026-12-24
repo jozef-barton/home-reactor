@@ -13,13 +13,14 @@ try {
     exports: {
       '.': pkg.exports['.'],
       './lite': pkg.exports['./lite'],
+      './cards': pkg.exports['./cards'],
       './design-system/starter.css': './design-system/starter.css',
       './design-system/tokens.css': './design-system/tokens.css'
     },
     peerDependencies: { react: '^19.0.0' }
   }
   writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
-  for (const file of ['LICENSE', 'src/index.ts', 'src/core', 'src/lite.ts', 'skills/home-reactor',
+  for (const file of ['LICENSE', 'src/index.ts', 'src/core', 'src/lite.ts', 'src/cards', 'skills/home-reactor',
     'design-system/starter.css', 'design-system/tokens.css']) {
     cpSync(file, join(dir, file), { recursive: true })
   }

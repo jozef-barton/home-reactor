@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useMemo,useState } from 'react'
 import {ArrowUpRight,BedDouble,CookingPot,DoorOpen,House, LampDesk, Sofa, Trees, Warehouse, Waves, ChevronRight, type LucideIcon} from 'lucide-react'
-import { display, domain, locationOf, nameOf, navigate, online, usePage, useLoad, ws, State, type Entity, type HomeAssistant, type PageProps } from './api'
+import { display, domain, locationOf, nameOf, navigate, online, usePage, useLoad, State, type Entity, type HomeAssistant, type PageProps } from './api'
+import {dataFor} from './card-binding'
 import {Dialog,EntityList,Heading,Icon,Search,Section,Segments,Trend} from './components'
 
 export function entities(h:HomeAssistant) {
@@ -23,16 +24,13 @@ const roomGlyph=(label:string):LucideIcon=>{
 export function HistoryChart({entity,period=6}:{entity:Entity;period?:number}){
   const {hass:h}=usePage()
   const id=entity.entity_id
-  const load=useLoad<number[]>(id+period+':'+Math.floor(Date.now()/120000),async()=>{
-    const values=await ws(h,'history/history_during_period',{entity_ids:[id],start_time:new Date(Date.now()-period*36e5).toISOString(),end_time:new Date().toISOString(),minimal_response:true,no_attributes:true})
-    return (values[id]||[]).map((s:{s:string})=>Number(s.s)).filter(Number.isFinite)
-  })
+  const load=useLoad(id+':'+period,()=>dataFor(h).history(id,period),h.connection,{interval:120000,paused:h.connected===false})
   return <State result={load}>{data=><Trend values={data} unit={entity.attributes.unit_of_measurement} label={nameOf(entity)}/>}</State>
 }
 export function Home({hass:h,moreInfo}:PageProps){
   const [room,setRoom]=useState(''), [filter,setFilter]=useState('')
   const [all,setAll]=useState(false)
-  const list=entities(h).filter(e=>!h.entities?.[e.entity_id]?.entity_category&&readable(e))
+  const list=useMemo(()=>entities(h).filter(e=>!h.entities?.[e.entity_id]?.entity_category&&readable(e)),[h.states,h.entities,h.summaryHidden])
   const lights=byDomain(list,['light']), climate=byDomain(list,['climate','fan','humidifier','water_heater'])
   const people=byDomain(list,['person']), doors=security(list).filter(e=>['cover','lock'].includes(domain(e))||openSensors.includes(e.attributes.device_class))
   const opened=doors.filter(e=>['open','on','unlocked'].includes(e.state))
@@ -45,8 +43,17 @@ export function Home({hass:h,moreInfo}:PageProps){
     {title:'Doors & windows',icon:'lock',list:doors,value:opened.length?opened.length+' open or unlocked':doors.every(e=>e.state===({cover:'closed',lock:'locked',binary_sensor:'off'} as Record<string,string>)[domain(e)])?'All closed':'Check status'},
     {title:'People',icon:'person',list:people,value:people.filter(e=>e.state==='home').length+' at home'},
   ].filter(s=>s.list.length)
-  const areas=Object.values(h.areas||{}).map(a=>({...a,items:list.filter(e=>locationOf(h,e)===a.area_id)})).filter(a=>a.items.length)
-    .sort((a,b)=>a.name.localeCompare(b.name))
+  const areas=useMemo(()=>{
+    const grouped=new Map<string,Entity[]>()
+    for(const item of list){
+      const area=locationOf(h,item)
+      if(!area)continue
+      if(!grouped.has(area))grouped.set(area,[])
+      grouped.get(area)!.push(item)
+    }
+    return Object.values(h.areas||{}).map(a=>({...a,items:grouped.get(a.area_id)||[]})).filter(a=>a.items.length)
+      .sort((a,b)=>a.name.localeCompare(b.name))
+  },[list,h.areas,h.entities,h.devices])
   const current=areas.find(a=>a.area_id===room)
   const subset=summaries.find(s=>filter===s.title)
   const controls=byDomain(list,['light','switch','climate','fan','input_boolean','cover','media_player','lock'])
@@ -87,13 +94,15 @@ export function Home({hass:h,moreInfo}:PageProps){
         {!meter&&!people.length&&!climate.length&&<Section title="At a glance"><EntityList list={byDomain(list,['sensor','weather']).slice(0,5)} empty="No readings yet."/></Section>}
       </div>
     </div>
-    {details&&<Dialog drawer title={filter||current?.name||'Devices'} close={()=>{setRoom('');setFilter('')}}><FilterList list={details}/></Dialog>}
+    {details&&<Dialog drawer title={filter||current?.name||'Devices'} close={()=>{setRoom('');setFilter('')}}>
+      <FilterList list={details} onInfo={id=>{setRoom('');setFilter('');requestAnimationFrame(()=>moreInfo(id))}}/>
+    </Dialog>}
   </>
 }
-export function FilterList({list}:{list:Entity[]}){
+export function FilterList({list,onInfo}:{list:Entity[];onInfo?:(id:string)=>void}){
   const [q,setQ]=useState('')
   const shown=list.filter(e=>nameOf(e).toLowerCase().includes(q.toLowerCase()))
-  return <>{list.length>7&&<Search value={q} onChange={setQ} label="Find a device"/>}<EntityList list={shown} empty={q?'No matching devices.':'No devices to show.'}/></>
+  return <>{list.length>7&&<Search value={q} onChange={setQ} label="Find a device"/>}<EntityList list={shown} onInfo={onInfo} empty={q?'No matching devices.':'No devices to show.'}/></>
 }
 export function Collection({panel,title,hass:h,path}:PageProps){
   const type=path.startsWith('/config/')?path.split('/')[2]:panel.component_name

@@ -1,4 +1,4 @@
-import { Component,useEffect,useLayoutEffect,useState,type ReactNode } from 'react'
+import { Component,useEffect,useLayoutEffect,useMemo,useState,type ReactNode } from 'react'
 import { Bell,ChevronRight,House, Menu, PanelLeftClose, PanelLeftOpen, Search as Lens, Settings2, X } from 'lucide-react'
 import {Context,maySee,navigate,nameOf,original,registry,settings,titleOf,withParam,type HomeAssistant,type PageProps,type Panel} from './api'
 import {Dialog,Icon,Original,Search} from './components'
@@ -10,7 +10,7 @@ import { Collection, Home, entities } from './home'
 import { ActivityPage, HistoryPage, Room, Calendar, Todo } from './daily'
 import { RendererDialog, Settings, sections, customSettings, type Options } from './settings'
 import {defaultPanel} from './profiles'
-import {replacement,useOriginalSource} from './replacements'
+import {replacement,isOriginalSource} from './replacements'
 import { isClassic } from './prefs'
 
 class Guard extends Component<{children:ReactNode;clear:()=>void},{failed:boolean}>{
@@ -79,19 +79,23 @@ export function Shell(props:HostProps){
   const [searching,find]=useState(false),[menu,open]=useState(false)
   const query=new URLSearchParams(location.search)
   const options=query.get('home_reactor')==='settings'
-  const enabled=prefs.enabled&&!isClassic(prefs,path)&&!useOriginalSource(h,path,prefs)&&query.get('home_reactor')!=='off'
+  const enabled=prefs.enabled&&!isClassic(prefs,path)&&!isOriginalSource(h,path,prefs)&&query.get('home_reactor')!=='off'
+  const pageKey=panel.component_name==='lovelace'&&!registry.has(path)?panel.url_path:path
   const configTitle=path.startsWith('/config/')&&sections.find(([link])=>link===(catalogRoute(path)??path.slice('/config/'.length).replace(/\/dashboard$/,'')))
   const title=registry.get(path)?.title||(configTitle?configTitle[1]:titleOf(h,panel))
   const fire=(name:string,detail:object={})=>mount.dispatchEvent(new CustomEvent(name,{bubbles:true,composed:true,detail}))
   const moreInfo=(entityId:string)=>{fire('hass-more-info',{entityId})}
   const page={hass:h,panel,path,title,navigate,moreInfo,original}
-  const all=Object.values(h.panels).filter(p=>maySee(h,p))
   const defaultID=defaultPanel(h)
-  const panels=all.filter(p=>p.url_path===defaultID||p.url_path===panel.url_path||['profile','config'].includes(p.url_path)||(p.title&&p.show_in_sidebar!==false&&!hidden.includes(p.url_path)&&(p.default_visible!==false||order.includes(p.url_path))))
-  const sort=(p:Panel)=>p.url_path===defaultID?-1:order.includes(p.url_path)?order.indexOf(p.url_path):order.length
-  panels.sort((a,b)=>sort(a)-sort(b))
-  const paired=panels.map(p=>replacement(p,h)?.source)
-  const entries=panels.filter(p=>!['profile','config'].includes(p.url_path)&&!paired.includes('/'+p.url_path))
+  const {panels,entries,all,paired}=useMemo(()=>{
+    const all=Object.values(h.panels).filter(p=>maySee(h,p))
+    const panels=all.filter(p=>p.url_path===defaultID||p.url_path===panel.url_path||['profile','config'].includes(p.url_path)||(p.title&&p.show_in_sidebar!==false&&!hidden.includes(p.url_path)&&(p.default_visible!==false||order.includes(p.url_path))))
+    const sort=(p:Panel)=>p.url_path===defaultID?-1:order.includes(p.url_path)?order.indexOf(p.url_path):order.length
+    panels.sort((a,b)=>sort(a)-sort(b))
+    const paired=panels.map(p=>replacement(p,h)?.source)
+    const entries=panels.filter(p=>!['profile','config'].includes(p.url_path)&&!paired.includes('/'+p.url_path))
+    return {panels,entries,all,paired}
+  },[h.panels,h.user.is_admin,defaultID,panel.url_path,order,hidden])
   const dashboard=(p:Panel)=>['home','lovelace','custom','iframe'].includes(p.component_name)
   useLayoutEffect(()=>{
     layout(!enabled?'off':!native?'page':prefs.collapsed?'rail':'panel')
@@ -108,7 +112,8 @@ export function Shell(props:HostProps){
     }
     const toggle=(e:Event)=>{
       e.stopImmediatePropagation()
-      if(window.innerWidth<(native?871:980)) open(v=>!v)
+      const sidebar=mount.shadowRoot?.querySelector('.desktopSide')
+      if(sidebar&&getComputedStyle(sidebar).display==='none') open(v=>!v)
       else change({collapsed:!prefs.collapsed})
     }
     window.addEventListener('keydown',handler)
@@ -153,7 +158,7 @@ export function Shell(props:HostProps){
       </header>}
       <main hidden={native}><div className="content">
         {h.connected===false&&<div className="warning" role="status">Disconnected. Readings may be out of date.</div>}
-        <Guard key={path} clear={()=>show(false)}><Page key={path} {...page} show={show} classic={prefs.classic}/></Guard>
+        <Guard key={pageKey} clear={()=>show(false)}><Page {...page} show={show} classic={prefs.classic}/></Guard>
         <div className="bottom"><button className="link" onClick={original}>Open original</button></div>
       </div></main>
       {searching&&<Finder hass={h} panels={panels.filter(p=>!paired.includes('/'+p.url_path))} close={()=>find(false)} fire={moreInfo}/>}

@@ -30,7 +30,7 @@ export function Settings({title,hass:h,panel}:PageProps){
   return <div className="narrow stack">
     <Heading title={title}><Original label={profile?'Account & sign out':'All settings'}/></Heading>
     {!profile&&<Search label="Find a setting" value={q} onChange={setQ}/>}
-    {(!q||'renderer appearance theme'.includes(q.toLowerCase()))&&<button className="rowMain item card" onClick={settings}><span className="symbol active"><Paintbrush/></span><span className="grow"><strong>Renderer</strong><small>Page layouts, appearance and original views</small></span><ChevronRight/></button>}
+    {(!q||'renderer settings page layouts appearance original views theme'.split(' ').some(term=>term.startsWith(q.trim().toLowerCase())))&&<button className="rowMain item card" onClick={settings}><span className="symbol active"><Paintbrush/></span><span className="grow"><strong>Renderer</strong><small>Page layouts, appearance and original views</small></span><ChevronRight/></button>}
     {profile?<Section title={h.user.name||'Your account'}><button className="rowMain item" onClick={original}><UserRound/> Profile, language & security <ChevronRight/></button></Section>:
       groups.map(group=>group.items.length?<Section title={group.name} key={group.name}>{group.items.map(([to,label,Glyph])=>
         <button key={to} className="rowMain item" onClick={()=>navigate('/config/'+to)}><Glyph/><span className="grow">{label}</span><ChevronRight/></button>
@@ -58,6 +58,8 @@ function Compatibility({panel}:{panel:Panel}) {
         {plan?<>
           <p>React: {describe(plan.react)}</p>
           <p>Native: {describe(plan.native)}</p>
+          {plan.reasons.map(reason=><small key={reason}>{reason}</small>)}
+          {plan.simplified&&<p>Layout simplified: view themes, spans or placement may differ.</p>}
           {plan.gated&&<p>Visibility rules checked at runtime.</p>}
         </>:<p>Use the original for this layout.</p>}
       </div>
@@ -68,7 +70,7 @@ function Views({panel,...opts}:Options&{panel:Panel}){
   const {hass}=usePage()
   const result=useLoad(panel.url_path,()=>fetchDashboard(hass,panel.url_path))
   return <State result={result}>{dashboard=>
-    dashboard?.views?.length?<div className="subpages">{dashboard.views.map((v,i)=>visible(v,hass)&&<Toggle {...opts} key={i} path={viewPath(panel.url_path,v,i)} label={viewTitle(v,i)}/>)}</div>:<p className="empty">Home Assistant generates these views.</p>
+    Array.isArray(dashboard?.views)&&dashboard.views.length?<div className="subpages">{dashboard.views.map((v,i)=>visible(v,hass)&&<Toggle {...opts} key={i} path={viewPath(panel.url_path,v,i)} label={viewTitle(v,i)}/>)}</div>:<p className="empty">Home Assistant generates these views.</p>
   }</State>
 }
 function PanelOption({panel,duplicate,...opts}:Options&{panel:Panel;duplicate:boolean}){

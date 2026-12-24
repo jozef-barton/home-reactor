@@ -43,12 +43,15 @@ async def exercise(root: Path, mode: str) -> None:
         path = hass.data["home_reactor"]["url"]
         modules = hass.data[frontend.DATA_EXTRA_MODULE_URL]
         assert path in modules.urls
+        prefix = path.rsplit("/", 1)[0]
+        assert len(prefix.removeprefix("/home_reactor_static/")) == 16
         assert "default=" + ("all" if mode == "all" else "off") in path
         async with ClientSession() as session:
             for asset in (root / "custom_components/home_reactor/www").iterdir():
-                url = path if asset.name == "home-reactor.js" else f"/home_reactor_static/{asset.name}"
+                url = path if asset.name == "home-reactor.js" else f"{prefix}/{asset.name}"
                 async with session.get(f"http://127.0.0.1:{port}{url}") as response:
                     assert response.status == 200 and await response.read() == asset.read_bytes(), asset.name
+                    assert "max-age=" in response.headers.get("Cache-Control", ""), asset.name
         if mode == "flow":
             assert await hass.config_entries.async_unload(flow["result"].entry_id)
             assert path not in modules.urls

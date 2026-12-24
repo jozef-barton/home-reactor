@@ -98,6 +98,14 @@ DASHBOARD = {
         {"title": "Full layout", "path": "grid", "type": "custom:grid-layout",
          "layout": {"grid-template-columns": "1fr"},
          "cards": [{"type": "entities", "title": "Original grid", "entities": [SENSOR]}]},
+        {"title": "Cost", "path": "cost", "cards": [
+            {"type": "history-graph", "hours_to_show": 1, "entities": [SENSOR]}]},
+        {"title": "Bindings", "path": "bindings", "cards": [
+            {"type": "gauge", "entity": SENSOR, "min": 0, "max": 40},
+            {"type": "button", "name": "Bench info", "entity": SENSOR, "tap_action": {"action": "more-info"}},
+            {"type": "glance", "entities": [LIGHT, SENSOR]},
+            {"type": "sensor", "entity": SENSOR, "graph": "line", "hours_to_show": 1},
+            {"type": "markdown", "content": "## Workshop\n**Bench** is ready."}]},
     ],
 }
 

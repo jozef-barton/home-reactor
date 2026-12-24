@@ -17,12 +17,14 @@ For a custom React override, use the **source checkout** containing `renderer/pa
 
 1. Find an existing permitted route in `preview/sample.js`. To try Lights, import `../examples/garden` once in `renderer/pages.ts`. For a new design copy `examples/garden.tsx` beside it and import only the copy. Check for an existing registration before editing.
 2. Use `registerPage({path, title, render})` from `renderer/api.tsx` with a unique absolute path. Accept `PageProps`. Use `Heading`, `Original` and accessible components from `renderer/components.tsx`. Filter hidden entities and handle missing, empty, unavailable and disconnected states. Never invent live values.
-3. Keep authentication, permissions, complex actions and confirmations with HA. Preserve conditions: denied content must be absent. Keep native card elements mounted on ordinary state changes; update their `hass`. Do not rewrite saved dashboards or the built-in route table.
+3. Edit `renderer/cards.tsx` for presentation, `src/cards/model.ts` for interpretation and `renderer/card-binding.ts` for session access. Preserve confirmations, targets, conditions and native fallback. Denied content must be absent. Keep native card elements mounted on ordinary state changes; update their `hass`. Do not rewrite saved dashboards or the built-in route table.
 4. Run `npm ci` in a fresh checkout and `npm run dev`. Verify `/light?member#dark` at phone width and `/light` at desktop width for the Garden example, then test the chosen route. Confirm no service calls on mount and keyboard access to **Open original**. Remove only your temporary import if this was an experiment. Run `npm run build` and `npm test` for a renderer change.
 
 ## New standalone page
 
 The following templates build pages, not replacement dashboard renderers. Copy a template to a new file or merge it into the existing page without overwriting user work.
+
+Both React examples use `interpret` from `home-reactor/cards`. Pass state and callbacks; handle unsupported models explicitly. For vanilla, the optional classic script `src/vanilla-cards.js` exposes `HomeReactorCards.renderCard(root, config, bindings)`. Handle `false` by offering the original view. No consumer build is required.
 
 ### Small — vanilla, no build
 

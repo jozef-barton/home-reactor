@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import {join,matches as includesTerm} from '../src/core/format'
 import { ArrowUpRight, Boxes, ChevronRight, Cpu, House, RefreshCw } from 'lucide-react'
 import { display, locationOf, nameOf, State, useLoad, words, ws, type Entity, type HomeAssistant, type PageProps } from './api'
 import { Dialog, Heading, Icon, Original, Search, Section, Segments } from './components'
@@ -23,7 +24,6 @@ const pages = {
   areas: {title:'Areas', noun:'area', icon:House, filters:['All','With devices','Empty'], manage:'Manage areas, labels & zones'},
 }
 const count = (n:number, noun:string) => n+' '+(n===1?noun:noun==='entity'?'entities':noun+'s')
-const join = (...details:(string|undefined)[]) => details.filter(Boolean).join(' · ')
 const byName = (a:Row,b:Row) => a.name.localeCompare(b.name)
 const deviceName = (device:Device) => device.name_by_user || device.name || device.model || 'Unnamed device'
 const deviceUrl = (id:string) => '/config/devices/device/'+encodeURIComponent(id)+'?home_reactor=off'
@@ -119,7 +119,7 @@ function Details({row,kind,page,close}:{row:Row;kind:Kind;page:PageProps;close:(
   const url=kind==='devices' ? deviceUrl(row.id) : '/config/'+kind+'/'+label+'/'+encodeURIComponent(row.id)+'?home_reactor=off'
   const go=(path:string)=>{close();page.navigate(path)}
   const q=term.trim().toLocaleLowerCase()
-  const matchesTerm=(value:string)=>value.toLocaleLowerCase().includes(q)
+  const matchesTerm=(value:string)=>includesTerm(q,value)
   const devices=[...row.devices].filter(([,name])=>matchesTerm(name)).sort((a,b)=>a[1].localeCompare(b[1]))
   const entities=row.entities.filter(e=>matchesTerm(nameOf(e))||matchesTerm(e.entity_id))
   const entries=row.entries.filter(e=>matchesTerm(e.title))

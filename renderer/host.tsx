@@ -11,9 +11,10 @@ import {isClassic,read,save,switched,type Preferences} from './prefs'
 type Main=HTMLElement&{hass?:HomeAssistant}
 const env=window as typeof window&{homeReactor?:ReturnType<typeof start>}
 const moduleUrl=new URL(import.meta.url)
-const initial=moduleUrl.searchParams.get('default')==='all'
+const colorScheme=matchMedia('(prefers-color-scheme: dark)')
+const nativeDesktop=matchMedia('(min-width:871px)')
 
-function start(){
+function start(initial:boolean){
   let main:Main|undefined,mount:HTMLElement,style:CSSStyleSheet|undefined,root:Root|undefined
   let last:HomeAssistant|undefined,user='',url='',prefs:Preferences,native=false,storageError=false
   let profiles:Profiles=new Map(), providers='',request=0
@@ -23,7 +24,7 @@ function start(){
     providers=index
     const current=++request
     profiles=new Map()
-    if(names.length&&h.connected!==false)void loadProfiles(h,names).then(value=>{
+    if(names.length&&h.connected!==false)void loadProfiles(h,names,()=>current===request).then(value=>{
       if(request!==current)return
       profiles=value
       refresh(true)
@@ -31,24 +32,32 @@ function start(){
   }
   let summaryHidden=new Set<string>()
   let hidden:string[]=[],order:string[]=[],unsubscribe:(()=>void)|undefined,version=0
-  let broken='',fonts=false
+  let subscription:HomeAssistant['connection']|undefined
+  function stopSubscriptions(){
+    version++;unsubscribe?.();unsubscribe=undefined;subscription=undefined
+    providers='';profiles=new Map();request++
+    order=[];hidden=[];summaryHidden=new Set()
+  }
+  let broken='',fonts=false,cleaning=false
   const layout=(mode:'page'|'panel'|'off'|'rail')=>{
     if(!style)return
     const width=mode==='rail'?68:236
+    mount.toggleAttribute('native-desktop',nativeDesktop.matches)
     style.replaceSync(mode==='off'?'':mode==='page'?'ha-drawer{display:none!important}':
-      '@media(min-width:871px){ha-drawer{--ha-sidebar-width:'+width+'px!important}ha-sidebar{visibility:hidden!important}ha-drawer[type="modal"] partial-panel-resolver{margin-inline-start:'+width+'px}}'+
-      '@media(max-width:870px){ha-drawer{--ha-sidebar-width:0px!important}ha-sidebar{visibility:hidden!important}}')
+      nativeDesktop.matches?'ha-drawer{--ha-sidebar-width:'+width+'px!important}ha-sidebar{visibility:hidden!important}ha-drawer[type="modal"] partial-panel-resolver{margin-inline-start:'+width+'px}':
+      'ha-drawer{--ha-sidebar-width:0px!important}ha-sidebar{visibility:hidden!important}')
   }
   const cleanup=()=>{
+    cleaning=true
+    const previous=root,host=main?.shadowRoot
+    root=undefined;main=undefined;last=undefined
     layout('off')
-    root?.unmount();mount?.remove()
-    const host=main?.shadowRoot
+    previous?.unmount();mount?.remove()
     if(host&&style)host.adoptedStyleSheets=host.adoptedStyleSheets.filter(s=>s!==style)
     style=undefined
-    root=undefined;main=undefined;last=undefined
-    version++;unsubscribe?.();unsubscribe=undefined
-    providers='';profiles.clear();request++
-    order=[];hidden=[];user='';url='';native=false
+    stopSubscriptions()
+    user='';url='';native=false
+    cleaning=false
   }
   function fail(){
     broken=location.href
@@ -56,7 +65,7 @@ function start(){
     if(mount)mount.hidden=true
     queueMicrotask(cleanup)
   }
-  const show=(v:boolean)=>{if(v!==native){native=v;refresh(true)}}
+  const show=(v:boolean)=>{if(!cleaning&&v!==native){native=v;refresh(true)}}
   const mode=(path:string)=>{
     if(!prefs?.enabled)return undefined
     if(new URLSearchParams(location.search).get('home_reactor')==='off')return false
@@ -65,7 +74,7 @@ function start(){
   const theme=()=>{
     if(!user||!prefs?.enabled||isClassic(prefs,location.pathname)||new URLSearchParams(location.search).get('home_reactor')==='off')return undefined
     if(prefs.theme!=='auto')return prefs.theme
-    return (main?.hass?.themes?.darkMode??matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light'
+    return (main?.hass?.themes?.darkMode??colorScheme.matches)?'dark':'light'
   }
   const change=(update:Partial<Preferences>)=>{
     prefs={...prefs,...update}
@@ -74,6 +83,7 @@ function start(){
     window.dispatchEvent(new Event('home-reactor-change'))
   }
   function subscribe(h:HomeAssistant){
+    subscription=h.connection
     const v=++version
     summaryHidden=new Set()
     void Promise.all(['climate','security','light','maintenance'].map(async key=>{
@@ -104,11 +114,10 @@ function start(){
     el.shadowRoot!.adoptedStyleSheets=[...el.shadowRoot!.adoptedStyleSheets,style]
     el.shadowRoot!.append(mount)
     root=createRoot(content,{onUncaughtError:fail})
-    subscribe(h)
     window.dispatchEvent(new Event('home-reactor-change'))
   }
   function refresh(force=false){
-    if(location.href===broken)return
+    if(cleaning||location.href===broken)return
     try{
       const el=document.querySelector('home-assistant')?.shadowRoot?.querySelector<Main>('home-assistant-main')
       const h=el?.hass
@@ -118,17 +127,23 @@ function start(){
         if(root)cleanup()
         return
       }
-      if(el!==main||h.user.id!==user||!mount?.isConnected||h.connection!==last?.connection){
+      if(el!==main||h.user.id!==user||!mount?.isConnected){
         if(root)cleanup()
         attach(el,h)
         force=true
       }
-      if(!force&&h===last&&location.href===url)return
+      const options=new URLSearchParams(location.search).get('home_reactor')==='settings'
+      if(!force&&location.href===url&&(h===last||(!prefs.enabled&&!options)))return
+      if(subscription&&(!prefs.enabled||subscription!==h.connection))stopSubscriptions()
+      if(prefs.enabled&&!subscription&&h.connected!==false)subscribe(h)
+      if(!prefs.enabled&&!options&&!['profile','config'].includes(current.component_name)){
+        layout('off');root!.render(null);native=false;last=h;url=location.href;return
+      }
       if(editing(path)){
         layout('off');root!.render(null);native=false;last=h;url=location.href;return
       }
-      refreshProfiles(h)
-      const session=personalized(h,profiles)
+      if(prefs.enabled)refreshProfiles(h)
+      const session=prefs.enabled?personalized(h,profiles):h
       const panel=session.panels[current.url_path]
       if(!panel){
         layout('off');root!.render(null);native=false;last=h;url=location.href;return
@@ -163,14 +178,22 @@ function start(){
   })
   // HA replaces hass on updates. One cheap identity check also catches reconnects, redirects
   // and sign-outs. Never patch its history, custom element setters, or WebSocket connection.
-  window.setInterval(()=>{if(!document.hidden)refresh()},250)
+  function checkHost(){
+    if(!document.hidden)refresh()
+    window.setTimeout(checkHost,main&&!prefs.enabled?2000:250)
+  }
+  colorScheme.addEventListener('change',route)
+  nativeDesktop.addEventListener('change',()=>{
+    if(native&&prefs?.enabled)layout(prefs.collapsed?'rail':'panel')
+  })
   window.addEventListener('visibilitychange',route)
-  queueMicrotask(route)
+  queueMicrotask(checkHost)
   return {...pages, React, mode, theme, setClassic(path:string,classic:boolean){
     if(prefs?.enabled&&prefs.classic.includes(path)!==classic)change({classic:switched(prefs,path)})
   }}
 }
-if(window===window.top&&!env.homeReactor&&new URLSearchParams(location.search).get('home_reactor')!=='off'){
-  env.homeReactor=start()
+export function install(initial:boolean){
+  if(env.homeReactor)return
+  env.homeReactor=start(initial)
   window.dispatchEvent(new Event('home-reactor-ready'))
 }

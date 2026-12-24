@@ -23,3 +23,10 @@
   padding: 1.25rem;
   min-width: 0;
 }
+.hr-card[data-card] :is(img,canvas,meter) { display:block;max-width:100%;width:100%; }
+.hr-card[data-card] button {
+  font:inherit; color:inherit; background:var(--surface);
+  padding:.5rem .75rem; margin:.2rem; border:1px solid var(--line);
+  border-radius:var(--r-md); max-width:100%; touch-action:manipulation;
+}
+.hr-card[data-card] button[aria-checked=true] { text-decoration:line-through; }

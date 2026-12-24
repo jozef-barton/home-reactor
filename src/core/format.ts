@@ -1,10 +1,13 @@
 // Formatters (DESIGN_SYSTEM.md 7.14). Numbers mean seconds since 1970; strings are anything Date parses.
 
 export const DOT = ' · '
+export const join = (...parts:(string|undefined)[]) => parts.filter(Boolean).join(DOT)
+export const matches = (query:string,...values:string[]) => values.join(' ').toLowerCase().includes(query.trim().toLowerCase())
 export const DASH = '—' // an empty value
 export const plural = (n: number, w: string, many?: string) =>
   n.toLocaleString('en-US') + ' ' + (n === 1 ? w : many || (/[^aeiou]y$/.test(w) ? w.slice(0, -1) + 'ies' : /(s|x|ch|sh)$/.test(w) ? w + 'es' : w + 's'))
 export const words = (s: unknown) => String(s || '').replace(/_/g, ' ')
+export const labelWords = (s:string) => words(s).replace(/[- ]+/g,' ').replace(/^./,letter=>letter.toUpperCase())
 export const toDate = (t: unknown) => {
   if (t == null || t === '') return null
   const d = typeof t === 'number' ? new Date(t * 1000) : new Date(String(t))

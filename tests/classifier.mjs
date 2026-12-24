@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict'
+import {createServer} from 'vite'
+import {common,complex} from './common.mjs'
+
+const server=await createServer({server:{middlewareMode:true},appType:'custom'})
+try {
+  const {inventory}=await server.ssrLoadModule('/renderer/importer.tsx')
+  const {interpret}=await server.ssrLoadModule('/src/cards/model.ts')
+  const {bindings}=await server.ssrLoadModule('/renderer/card-binding.ts')
+  const ids=['light.kitchen','sensor.kitchen','weather.home','media_player.studio','climate.main',
+    'script.run','cover.blind','todo.shopping','todo.shopping_list']
+  const states=Object.fromEntries(ids.map(entity_id=>[entity_id,{entity_id,state:'20',attributes:{}}]))
+  const h={states,entities:{'todo.shopping_list':{platform:'shopping_list'}}}
+  const tile=common.find(c=>c.type==='tile')
+  const cases=[
+    ...common.map(c=>[c,'react']),
+    ...complex.map(c=>[c,'native']),
+    ...['script.run','cover.blind'].map(id=>[{type:'entities',entities:[id],show_header_toggle:false},'native']),
+    ...[{name:{type:'device'}},{entity:'sensor.missing'},{tap_action:{action:'navigate',navigation_path:'//example.org'}},
+      {tap_action:{action:'toggle',confirmation:{exemptions:[]}}},{double_tap_action:{action:'unknown'}},
+      {hold_action:{action:'call-service',service:'light.turn_on',data:{},service_data:{}}}
+    ].map(fields=>[{...tile,...fields},'native']),
+    [{type:'custom:opaque',options:{visibility:'text',condition:'view_columns'}},'native'],
+    [{type:'markdown',content:'<img src=x>'},'native']
+  ]
+  for(const [card,route] of cases){
+    assert.equal(!!interpret(card,bindings(h)),route==='react',card.type)
+    const plan=inventory({cards:[{type:'vertical-stack',cards:[card]}]},h)
+    assert.deepEqual(plan[route],[card.type])
+    assert.equal(plan.react.length+plan.native.length,1)
+  }
+  for(const view of [null,{cards:{}},{cards:[{type:{}}]},{strategy:{}},{type:'custom:grid-layout'},
+    {cards:[{...tile,visibility:'text'}]},{cards:[{...tile,visibility:[{condition:'view_columns'}]}]},
+    {sections:[{disabled:'false'}]},{sidebar:{content_label:{}}}]){
+    assert.equal(inventory(view,h),null)
+  }
+  const gated=inventory({cards:[{...tile,visibility:[{condition:'user'}]},{...tile,disabled:true}]},h)
+  assert(gated.gated&&!gated.react.length&&!gated.native.length)
+  console.log('Classifier:',cases.length,'leaf routes, malformed layouts and visibility passed')
+} finally {
+  await server.close()
+}

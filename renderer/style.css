@@ -164,11 +164,9 @@ dialog::backdrop{background:var(--scrim)}
   .stat{padding:14px}
   .stat strong{font-size:19px}
   input{font-size:16px}
-}
-@media(min-width:871px) and (max-width:979px){
-  .integrated .desktopSide{display:block}
-  .shell.integrated{--nav:236px}
-  .shell.compactNav.integrated{--nav:68px}
+  :host([native-desktop]) .integrated .desktopSide{display:block}
+  :host([native-desktop]) .shell.integrated{--nav:236px}
+  :host([native-desktop]) .shell.compactNav.integrated{--nav:68px}
 }
 @media(max-width:760px){
   :host{--gap:16px;--pad:16px}

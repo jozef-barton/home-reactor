@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react'
+import {useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import { Activity, AirVent, AlarmClock, ArrowUpRight, Battery, Blinds, CalendarDays, Camera, ChartNoAxesCombined, Check, ChevronRight, CircleHelp, CloudSun, DoorOpen, Fan, Flame, Gauge, Grid2X2, HeartPulse, History, House, Layers, Lightbulb, ListChecks, LockKeyhole, MapPin, MonitorPlay, Plug, Power, Search as Magnifier, Settings, ShieldCheck, SlidersHorizontal, Sparkles, Speaker, Sun, Thermometer, ToggleRight, UserRound, Wrench, X, Zap, type LucideIcon } from 'lucide-react'
 import {display,domain,nameOf,online,original,usePage,type Entity} from './api'
 
@@ -23,7 +23,7 @@ export function Section({title,children,action,className=''}:{title?:string;chil
 }
 export function Dialog({title,children,close,drawer=false}:{title:string;children:ReactNode;close:()=>void;drawer?:boolean}){
   const ref=useRef<HTMLDialogElement>(null)
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const el=ref.current!
     el.showModal()
     el.querySelector<HTMLElement>('[data-initial-focus]')?.focus()
@@ -42,7 +42,7 @@ export function Search({value,onChange,label,focus=false}:{value:string;onChange
 export function Segments({values,current,choose,label}:{values:string[];current:string;choose:(v:string)=>void;label:string}){
   return <div className="segments" role="group" aria-label={label}>{values.map(v=><button key={v} aria-pressed={current===v} onClick={()=>choose(v)}>{v}</button>)}</div>
 }
-export function EntityRow({entity:e,label,detail,readOnly=false}:{entity:Entity;label?:string;detail?:string;readOnly?:boolean}){
+export function EntityRow({entity:e,label,detail,readOnly=false,onInfo}:{entity:Entity;label?:string;detail?:string;readOnly?:boolean;onInfo?:(id:string)=>void}){
   const {hass:h,moreInfo}=usePage()
   const [busy,setBusy]=useState(false), [error,setError]=useState(false)
   const name=label||nameOf(e), d=domain(e)
@@ -55,7 +55,7 @@ export function EntityRow({entity:e,label,detail,readOnly=false}:{entity:Entity;
     catch {setError(true)} finally {setBusy(false)}
   }
   return <div className="entity"><div className="row">
-    <button className="rowMain" onClick={()=>moreInfo(e.entity_id)}><span className={'symbol '+(e.state==='on'?'active':'')}><Icon item={e}/></span>
+    <button className="rowMain" onClick={()=>(onInfo||moreInfo)(e.entity_id)}><span className={'symbol '+(e.state==='on'?'active':'')}><Icon item={e}/></span>
       <span className="grow"><strong>{name}</strong>{detail&&<small>{detail}</small>}</span>
       <span className="value">{busy?'Saving…':display(e,h)}</span>{!toggle&&<ChevronRight className="muted"/>}
     </button>
@@ -63,19 +63,44 @@ export function EntityRow({entity:e,label,detail,readOnly=false}:{entity:Entity;
     {error&&<small role="alert">Couldn’t change {name}. Check the connection and try again.</small>}
   </div>
 }
-export function EntityList({list,empty='No devices to show.',limit=30}:{list:Entity[];empty?:string;limit?:number}){
+export function EntityList({list,empty='No devices to show.',limit=30,onInfo}:{list:Entity[];empty?:string;limit?:number;onInfo?:(id:string)=>void}){
   const [n,set]=useState(limit)
-  return list.length?<>{list.slice(0,n).map(e=><EntityRow key={e.entity_id} entity={e}/>)}{list.length>n&&<button className="link" onClick={()=>set(n+limit)}>Show more ({list.length-n})</button>}</>:<p className="empty">{empty}</p>
+  return list.length?<>{list.slice(0,n).map(e=><EntityRow key={e.entity_id} entity={e} onInfo={onInfo}/>)}{list.length>n&&<button className="link" onClick={()=>set(n+limit)}>Show more ({list.length-n})</button>}</>:<p className="empty">{empty}</p>
 }
 export function Original({label='Open original'}:{label?:string}){
   return <button className="outline" onClick={original}>{label}<ArrowUpRight/></button>
 }
-export function Trend({values,unit='',label}:{values:number[];unit?:string;label:string}){
+export type Sample={value:number;time?:number}
+// Keep both extrema per horizontal pixel in chronological order. Do not spread
+// an unbounded history into a function's argument list or into the SVG.
+function plot(values:Sample[]){
+  const start=values[0]?.time,end=values.at(-1)?.time
+  const timed=start!=null&&end!=null&&end>start&&values.every((v,i)=>Number.isFinite(v.time)&&(!i||v.time!>=values[i-1].time!))
+  const x=(i:number)=>360*(timed?(values[i].time!-start)/(end-start):i/(values.length-1))
+  let min=Infinity,max=-Infinity
+  const indices:number[]=[]
+  for(let i=0;i<values.length;){
+    const pixel=Math.floor(x(i))
+    let low=i,high=i
+    do{
+      const v=values[i].value
+      if(v<values[low].value)low=i
+      if(v>values[high].value)high=i
+      min=Math.min(min,v);max=Math.max(max,v)
+      i++
+    }while(i<values.length&&Math.floor(x(i))===pixel)
+    indices.push(Math.min(low,high))
+    if(low!==high)indices.push(Math.max(low,high))
+  }
+  const points=indices.map(i=>[x(i).toFixed(2),max===min?52:94-(values[i].value-min)/(max-min)*84].join(',')).join(' ')
+  return {min,max,points}
+}
+export function Trend({values,unit='',label}:{values:Sample[];unit?:string;label:string}){
+  const chart=useMemo(()=>plot(values),[values])
   if(values.length<2)return <p className="empty">More readings are needed to draw a trend.</p>
-  const min=Math.min(...values),max=Math.max(...values),range=max-min||1
-  const points=values.map((v,i)=>[i/(values.length-1)*360,range&&max===min?52:94-(v-min)/range*84].join(',')).join(' ')
+  const {min,max,points}=chart
   const format=(v:number)=>v.toLocaleString(undefined,{maximumFractionDigits:2})+unit
-  return <figure className="trend"><svg role="img" aria-label={label+' from '+format(values[0])+' to '+format(values.at(-1)!)} viewBox="0 0 360 106" preserveAspectRatio="none">
+  return <figure className="trend"><svg role="img" aria-label={label+' from '+format(values[0].value)+' to '+format(values.at(-1)!.value)} viewBox="0 0 360 106" preserveAspectRatio="none">
     {[10,52,94].map(y=><path key={y} d={'M0 '+y+'H360'} stroke="var(--line)" strokeDasharray="4 4"/>)}
     <polygon points={'0,104 '+points+' 360,104'} fill="var(--tint)"/>
     <polyline points={points} fill="none" stroke="var(--accent-text)" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinejoin="round"/>

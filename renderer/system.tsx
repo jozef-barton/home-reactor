@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {matches} from '../src/core/format'
 import {ArrowUpRight, ChevronRight, CircleAlert, CircleCheck, Clock, Cpu, DatabaseBackup, Download, Globe, House, Info, LayoutDashboard, ListChecks, Network, Paintbrush, RefreshCw, Server, TriangleAlert, Wrench, type LucideIcon} from 'lucide-react'
 import {domain, maySee, nameOf, settings, State, titleOf, useLoad, words, ws, type Entity, type HomeAssistant, type PageProps} from './api'
 import {Heading, Original, Search, Section} from './components'
@@ -17,7 +18,6 @@ const version=(h:HomeAssistant)=>(h.config as {version?:string}).version
 const updates=(h:HomeAssistant)=>entities(h).filter(e=>domain(e)==='update')
 const inProgress=(e:Entity)=>e.attributes.in_progress===true||typeof e.attributes.in_progress==='number'
 const available=(e:Entity)=>e.state==='on'&&!inProgress(e)
-const matches=(query:string,...values:string[])=>values.join(' ').toLowerCase().includes(query.trim().toLowerCase())
 
 function System({hass:h,navigate}:PageProps){
   const list=updates(h)

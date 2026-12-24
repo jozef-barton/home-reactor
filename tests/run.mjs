@@ -1,26 +1,31 @@
 import {chromium,firefox,webkit} from 'playwright'
 import {createServer} from 'node:http'
-import {existsSync,mkdirSync,readFileSync} from 'node:fs'
+import {existsSync,mkdirSync,readFileSync,readdirSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
 import {corpus} from './corpus.mjs'
+import {commonCards} from './common.mjs'
+import {lifecycle} from './lifecycle.mjs'
 const assets=new Map([
   ['/preview/sample.js','text/javascript'],
   ['/preview/sample.css','text/css'],
   ['/node_modules/axe-core/axe.min.js','text/javascript'],
-  ['/custom_components/home_reactor/www/home-reactor.js','text/javascript'],
   ['/examples/starter.html','text/html'],
   ['/examples/vanilla.html','text/html'],
   ['/src/vanilla.js','text/javascript'],
+  ['/src/vanilla-cards.js','text/javascript'],
+  ['/local/workshop.png','image/png'],
   ['/design-system/starter.css','text/css'],
   ['/design-system/tokens.css','text/css'],
 ])
-for(const weight of [400,500,600])assets.set(`/custom_components/home_reactor/www/geist-sans-latin-${weight}-normal.woff2`,'font/woff2')
+for(const file of readdirSync('custom_components/home_reactor/www')){
+  if(/\.(js|woff2)$/.test(file))assets.set(`/custom_components/home_reactor/www/${file}`,file.endsWith('.js')?'text/javascript':'font/woff2')
+}
 const engine=process.env.BROWSER||'chromium'
 const browserType={chromium,firefox,webkit}[engine]
 assert(browserType,'Set BROWSER to chromium, firefox or webkit')
 const server=createServer((req,res)=>{
   const p=new URL(req.url,'http://localhost').pathname
-  const file=assets.has(p)?'.'+p:'index.html'
+  const file=p==='/local/workshop.png'?'docs/preview.png':assets.has(p)?'.'+p:'index.html'
   res.setHeader('Content-Security-Policy',"default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'none'; font-src 'self'; img-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'")
   res.setHeader('Content-Type',(assets.get(p)||'text/html')+'; charset=utf-8')
   res.end(readFileSync(file))
@@ -76,8 +81,8 @@ try{
  assert.equal(await toggle('Use React renderer').getAttribute('aria-checked'),'false')
  assert.equal(await page.evaluate(()=>window.calls.includes('lovelace/config')),false)
  await button('Check Downstairs').click()
- await see('React: 4 · heading, tile, entities')
- await see('Native: 2 · custom:sample-card, button')
+  await see('React: 5 · heading, tile, entities, button')
+  await see('Native: 1 · custom:sample-card')
  assert.equal(await page.getByText('Private view').count(),0)
  assert.equal(await page.evaluate(()=>localStorage.getItem('home-reactor:v1:sample')),null)
  await toggle('Use React renderer').click()
@@ -94,7 +99,7 @@ try{
    return [...document.fonts].filter(face=>face.family.includes('Home Reactor Geist')&&face.status==='loaded').length
  }),3)
  console.log('Passed account opt-in, persistence and same-origin fonts')
- if(engine==='chromium'){
+  {
    const violations=[]
    for(const path of ['/home','/home#dark','/downstairs','/config?home_reactor=settings','/todo']){
      await go(path)
@@ -142,7 +147,7 @@ try{
  await page.getByRole('link',{name:'Downstairs'}).click()
  await see('Music player · original card')
  assert.equal(await page.getByText('Private view').count(),0)
- await see('Custom action · original card')
+  await see('Custom action')
  await button('Kitchen').click()
  await see('Kitchen temperature')
  await button('Page settings').click()
@@ -343,8 +348,10 @@ try{
  assert.equal(await page.evaluate(()=>window.cards.some(c=>c.type==='picture-entity'&&c.tap_action.action==='more-info')),true)
  await button('Entry').click()
  await page.waitForFunction(()=>window.cards.some(c=>c.type==='entity'&&c.entity==='light.kitchen'&&c.show_name))
- await page.waitForFunction(()=>window.cards.some(c=>c.content==='Header'))
- await corpus(page,go)
+  await page.locator('.importHeader [data-react-card="markdown"]').getByText('Header').waitFor()
+  await corpus(page,go)
+  await commonCards(page,go,engine)
+  await lifecycle(page,go)
  assert.deepEqual([...new Set(errors)],[])
  console.log('Passed renderer interactions, import, classic choices, permissions, isolation and recovery')
 } catch(e){console.error([...new Set(errors)].slice(0,5));throw e}

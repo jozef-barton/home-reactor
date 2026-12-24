@@ -11,10 +11,10 @@ function provider(p:Panel){
 export function sources(h:HomeAssistant){
   return [...new Set(Object.values(h.panels).filter(p=>maySee(h,p)).map(provider).filter((v):v is string=>!!v))]
 }
-export async function loadProfiles(h:HomeAssistant,names:string[]):Promise<Profiles>{
+export async function loadProfiles(h:HomeAssistant,names:string[],current:()=>boolean):Promise<Profiles>{
   const pages:Profiles=new Map()
   await Promise.all(names.map(async type=>{
-    try{
+    for(let attempt=0;attempt<3&&current();attempt++)try{
       const result=await h.connection.sendMessagePromise({type})
       if(!result||typeof result!=='object')return
       for(const [id,item] of Object.entries(result) as [string,PersonalPage][]){
@@ -25,11 +25,15 @@ export async function loadProfiles(h:HomeAssistant,names:string[]):Promise<Profi
         if(!maySee(h,source)||source.component_name!=='lovelace')continue
         pages.set(id,item)
       }
-    }catch{/* A missing or unavailable provider leaves the source dashboard intact. */}
+      return
+    }catch{
+      if(attempt<2&&current())await new Promise(resolve=>setTimeout(resolve,1000*(attempt+1)))
+    }
   }))
   return pages
 }
 export function personalized(h:HomeAssistant,pages:Profiles):HomeAssistant{
+  if(!pages.size&&!Object.values(h.panels).some(provider))return h
   const panels:HomeAssistant['panels']={}
   for(const [id,p] of Object.entries(h.panels)){
     if(!provider(p)){panels[id]=p;continue}

@@ -10,6 +10,8 @@
 
 Home Reactor is a community integration. It reads the current dashboard through your signed-in browser, renders supported views and leaves the saved dashboard intact. On a real installation, controls still operate real devices.
 
+For supported cards, you can edit [ordinary React components](renderer/cards.tsx) with typed readings and callbacks. The [Home Assistant adapter](renderer/card-binding.ts) handles the signed-in connection. The same [card interpreter](src/cards/model.ts) works in a plain JavaScript page or a Chakra app. See [examples, measured coverage and limits](docs/renderer.md#editable-cards).
+
 ## How is this different from HAKit?
 
 HAKit is an excellent React toolkit for developers creating custom Home Assistant interfaces - choose it when you want to design a new React application. home-reactor takes a different starting point: the Home Assistant dashboard you already have. It brings a React rendering to your existing views, lets you try it on your own account, and keeps the original one click away.
@@ -89,6 +91,8 @@ Add [vanilla.js](src/vanilla.js) for two native web components. Open the [workin
 
 `hr-theme` switches this document between system, light and dark. `hr-state` is read-only. In a signed-in custom panel's `set hass(hass)` callback, pass every update to the elements: `this.querySelectorAll('hr-state').forEach(el => { el.hass = hass })` (use `this.shadowRoot` for a shadow panel). It uses the host's state formatter when available. An offline example, missing entity or disconnected host shows **Unavailable**. The script does not sign in, open a second WebSocket or import an existing dashboard. Full-package consumers can also `import 'home-reactor/vanilla'`.
 
+To turn a card configuration into HTML, add the classic script [vanilla-cards.js](src/vanilla-cards.js). Call `HomeReactorCards.renderCard(element, config, bindings)` with your own state and optional command handler. It returns `false` when the caller needs to provide a fallback.
+
 ### Medium · React Lite
 
 For Vite + React 19, run `npm run pack:lite` in this checkout (Node and npm only). In a neighboring app, install `npm install ../home-reactor/home-reactor-0.4.1-lite.0.tgz`. This private archive contains the core helpers, plain React components and starter styles. It uses your app's React and needs no UI provider.
@@ -107,7 +111,7 @@ export default function Workshop() {
 }
 ```
 
-The grid stacks on narrow screens. The stylesheet sets document-wide tokens and follows the OS color scheme. Set `data-theme="light"` or `"dark"` on `<html>` to override it.
+The grid stacks on narrow screens. The stylesheet sets document-wide tokens and follows the OS color scheme. Set `data-theme="light"` or `"dark"` on `<html>` to override it. Both React packages expose `interpret` from `home-reactor/cards`. See the [Lite toggle](skills/home-reactor/assets/lite.jsx) and [Chakra button](skills/home-reactor/assets/full.jsx).
 
 ### Large · Full React kit
 
@@ -123,7 +127,7 @@ Run `npm install --install-links ../home-reactor` in your Vite + React 19 app. I
 
 ## Compatibility
 
-These Core/frontend pairs passed isolated Python 3.14 startup checks with empty YAML, explicit enablement and setup through a config entry. The checks verify the frontend module URL, HTTP asset bytes and config-entry unload. They do not exercise every dashboard or card.
+These Core/frontend pairs passed isolated Python 3.14 startup checks with empty YAML, explicit enablement and setup through a config entry. The checks verify the frontend module URL, HTTP asset bytes and config-entry unload. The split loader and versioned cache paths were retested on **2026.12.2** only. The other rows refer to the earlier single-module build.
 
 | Core | Frontend | Isolated checks |
 | --- | --- | --- |

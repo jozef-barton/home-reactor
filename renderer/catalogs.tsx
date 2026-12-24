@@ -1,4 +1,5 @@
 import {useState} from 'react'
+import {join} from '../src/core/format'
 import {Blocks,BookOpen,ChevronRight,DatabaseBackup,Mic,RefreshCw,Tag,type LucideIcon} from 'lucide-react'
 import {State,useLoad,ws,type HomeAssistant,type PageProps} from './api'
 import {Dialog,Heading,Original,Search,Section,Segments} from './components'
@@ -20,7 +21,6 @@ function list(input:unknown):RecordData[] {
   return input.map(record)
 }
 const text=(input:unknown)=>typeof input==='string'?input.trim():''
-const join=(...parts:string[])=>parts.filter(Boolean).join(' · ')
 const lengthOf=(input:unknown)=>Array.isArray(input)?input.length:0
 const timestamp=(input:unknown)=>Date.parse(text(input))||0
 function date(input:unknown,h:HomeAssistant) {

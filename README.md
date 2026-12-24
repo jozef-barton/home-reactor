@@ -41,7 +41,7 @@ Open the local URL printed by Vite. Toggle **Living room lights**, press **Ctrl+
      default_for_all: false
    ```
 
-3. Refresh your browser. **The renderer starts off.** In **Profile → Renderer**, turn on **Use React renderer** for this account and browser. Choose Auto, Light or Dark and expand a dashboard to switch individual views.
+3. Refresh your browser. **The renderer starts off.** In **Profile → Renderer**, choose **Check compatibility** for a dashboard to preview its card types, then turn on **Use React renderer** for this account and browser. Choose Auto, Light or Dark and expand a dashboard to switch individual views.
 
 Set `default_for_all: true` only if you want every account to start enabled. Saved browser choices take priority.
 
@@ -83,7 +83,7 @@ Add [vanilla.js](src/vanilla.js) for two native web components. Open the [workin
 
 ### Medium · React Lite
 
-For Vite + React 19, run `npm run pack:lite` in this checkout (Node and npm only). In a neighboring app, install `npm install ../home-reactor/home-reactor-0.4.0-lite.0.tgz`. This private archive contains the core helpers, plain React components and starter styles. It uses your app's React and needs no UI provider.
+For Vite + React 19, run `npm run pack:lite` in this checkout (Node and npm only). In a neighboring app, install `npm install ../home-reactor/home-reactor-0.4.1-lite.0.tgz`. This private archive contains the core helpers, plain React components and starter styles. It uses your app's React and needs no UI provider.
 
 ```tsx
 import { useState } from 'react'
@@ -109,7 +109,7 @@ Run `npm install --install-links ../home-reactor` in your Vite + React 19 app. I
 
 ## FAQ
 
-**Will all my cards look different?** Simple tiles, headings and groups can be converted. Complex cards go through Home Assistant’s helpers. Unsupported views stay native. [Compatibility details](docs/renderer.md#what-changes)
+**Will all my cards look different?** Simple tiles, headings and groups can be converted. Complex cards go through Home Assistant’s helpers. Unsupported views stay native. [See the dashboard and card test matrix](docs/renderer.md#dashboard-compatibility).
 
 **Which name goes where?** Use `home_reactor` in Home Assistant and YAML, `home-reactor` for the package, and `window.homeReactor` for extensions. Version 0.4 changes all pre-release identifiers. Back up before switching; there are no compatibility aliases.
 
@@ -124,7 +124,7 @@ These Core/frontend pairs passed isolated Python 3.14 startup checks with empty 
 | 2026.11.3 | 20261028.8 | Passed |
 | 2026.10.4 | 20260930.5 | Passed |
 
-On Home Assistant Green with Core 2026.12.2 and frontend 20261125.5, a signed-in upgrade check covered existing dashboard navigation, two custom panels, saved browser choices and the native recovery URL. The installation used explicit `default_for_all: true` and a site-specific migration of earlier browser choices. The distributed component does not migrate pre-release keys.
+On Home Assistant Green with Core 2026.12.2 and frontend 20261125.5, a signed-in upgrade check of **0.4.0** covered existing dashboard navigation, two custom panels, saved browser choices and the native recovery URL. The installation used explicit `default_for_all: true` and a site-specific migration of earlier browser choices. The distributed component does not migrate pre-release keys.
 
 The browser suite uses a simulated host at 390, 820 and 1440 px in light and dark. CI targets Chromium, Firefox and WebKit. WebKit is not a physical Safari test. The English interface needs CSS `light-dark()`, constructable stylesheets, native dialogs and shadow DOM.
 

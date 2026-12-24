@@ -3,7 +3,7 @@ import { Blocks, BookOpen, Boxes, ChevronDown, ChevronRight, ClipboardList, Cpu,
 import {maySee,navigate,original,registry,settings,State,titleOf,useLoad,usePage,type PageProps,type Panel} from './api'
 import { Dialog,Heading,Icon,Original,Search,Section,Segments,Switch } from './components'
 import {catalogRoutes} from './catalogs'
-import {fetchDashboard,viewPath,viewTitle,visible} from './importer'
+import {fetchDashboard,inventory,viewPath,viewTitle,visible} from './importer'
 import {localOriginal,replacement} from './replacements'
 import {isClassic,switched,type Preferences} from './prefs'
 
@@ -44,6 +44,26 @@ function Toggle({label,help,path,prefs,change,disabled=false}:{label:string;help
   return <div className="row item"><span className="grow"><strong>{label}</strong>{help&&<small>{help}</small>}</span>
     <Switch value={!isClassic(prefs,path)} label={label} disabled={disabled} onChange={()=>change({classic:switched(prefs,path)})}/></div>
 }
+function Compatibility({panel}:{panel:Panel}) {
+  const {hass}=usePage()
+  const result=useLoad(panel.url_path,()=>fetchDashboard(hass,panel.url_path))
+  const describe=(types:string[])=>`${types.length}${types.length?' · '+[...new Set(types)].join(', '):''}`
+  return <State result={result}>{dashboard=>{
+    if(dashboard?.strategy||!Array.isArray(dashboard?.views))return <p>Generated dashboard: use the original.</p>
+    const views=dashboard.views.map((v,i)=>({v,i})).filter(({v})=>v&&visible(v,hass))
+    if(!views.length)return <p>No visible views to check.</p>
+    return views.map(({v,i})=>{
+      const plan=inventory(v,hass)
+      return <div className="item" key={i}><strong>{viewTitle(v,i)}</strong>
+        {plan?<>
+          <p>React: {describe(plan.react)}</p>
+          <p>Native: {describe(plan.native)}</p>
+          {plan.gated&&<p>Visibility rules checked at runtime.</p>}
+        </>:<p>Use the original for this layout.</p>}
+      </div>
+    })
+  }}</State>
+}
 function Views({panel,...opts}:Options&{panel:Panel}){
   const {hass}=usePage()
   const result=useLoad(panel.url_path,()=>fetchDashboard(hass,panel.url_path))
@@ -67,15 +87,24 @@ function PanelOption({panel,duplicate,...opts}:Options&{panel:Panel;duplicate:bo
 export function RendererDialog({close,panels,...opts}:Options&{close:()=>void;panels:Panel[]}){
   const {prefs,change}=opts, {hass}=usePage()
   const [q,setQ]=useState('')
+  const [inspect,setInspect]=useState('')
   const paired=panels.map(p=>replacement(p,hass)?.source)
   const sources=panels.map(p=>localOriginal(hass,p))
   const pages=panels.filter(p=>!paired.includes('/'+p.url_path)&&!sources.includes('/'+p.url_path))
+  const dashboards=pages.filter(p=>p.component_name==='lovelace'&&!registry.has('/'+p.url_path))
+  const selected=dashboards.find(p=>p.url_path===inspect)
   const matches=pages.filter(p=>titleOf(hass,p).toLowerCase().includes(q.toLowerCase()))
   const additions=Array.from(registry.values()).filter(r=>r.title.toLowerCase().includes(q.toLowerCase())&&r.path.split('/').length>2&&maySee(hass,hass.panels[r.path.split('/')[1]]))
   return <Dialog title="Renderer" close={close} drawer>
     <p>Choose how pages look for this account in this browser.</p>
     <div className="row item"><span className="grow"><strong>Use React renderer</strong><small>Show the new navigation and import existing dashboards automatically. Your originals stay intact.</small></span>
       <Switch label="Use React renderer" value={prefs.enabled} onChange={()=>change({enabled:!prefs.enabled})}/></div>
+    {!prefs.enabled&&!!dashboards.length&&<Section title="Check compatibility">
+      <p>Preview card types before opting in. Native cards need Home Assistant’s helpers and any installed custom resources.</p>
+      {dashboards.map(p=><button key={p.url_path} className="rowMain item" aria-expanded={p===selected}
+        onClick={()=>setInspect(p===selected?'':p.url_path)}>Check {titleOf(hass,p)}</button>)}
+      {selected&&<Compatibility key={selected.url_path} panel={selected}/>}
+    </Section>}
     {prefs.enabled&&<>
       <h3>Appearance</h3><small>Auto follows Home Assistant.</small><Segments label="Theme" values={['Auto','Light','Dark']} current={prefs.theme==='auto'?'Auto':prefs.theme==='light'?'Light':'Dark'} choose={v=>change({theme:v.toLowerCase() as Preferences['theme']})}/>
       <div className="row item"><strong className="grow">Compact spacing</strong><Switch label="Compact spacing" value={prefs.compact} onChange={()=>change({compact:!prefs.compact})}/></div>

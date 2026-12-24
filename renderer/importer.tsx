@@ -1,12 +1,12 @@
 import {createContext,useContext,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react'
 import {ChevronLeft} from 'lucide-react'
-import {navigate,original,useLoad,usePage,ws,State,words,type HomeAssistant,type PageProps} from './api'
+import {navigate,NativeHass,original,useLoad,usePage,ws,State,words,type HomeAssistant,type PageProps} from './api'
 import {EntityRow,Heading,Section} from './components'
 
 type Managed = {entity?:string;visibility?:unknown[];disabled?:boolean}
 type Card = Managed & {
   type:string; title?:string; name?:string; heading?:string
-  entities?:(string|{entity?:string;name?:string})[]; cards?:Card[]
+  entities?:(string|{entity?:string;name?:string})[]; cards?:Card[]; card?:Card; conditions?:unknown[]
   [key:string]:unknown
 }
 type Badge = string | Partial<Card>
@@ -46,6 +46,9 @@ export function convert(card:Card) {
     plain(card,[...layout,'title','entities','show_header_toggle'])&&
     card.entities.every(row=>typeof row==='string'||(row?.entity&&plain(row,['entity','name']))))return 'list'
   if (['horizontal-stack','vertical-stack','grid'].includes(card.type)&&Array.isArray(card.cards)&&plain(card,[...layout,'title','cards','columns','square']))return 'group'
+  if (card.type==='conditional'&&card.card&&Array.isArray(card.conditions)&&card.conditions.length&&
+    card.conditions.every(c=>c&&typeof c==='object'&&'condition' in c&&typeof c.condition==='string')&&
+    plain(card,[...layout,'conditions','card']))return 'conditional'
   return 'native'
 }
 
@@ -66,6 +69,7 @@ function supported(view:View) {
     if(!c)return
     managed.add(c)
     if(convert(c)==='group')c.cards!.forEach(card)
+    if(convert(c)==='conditional')card(c.card)
   }
   const section=(s:Group):boolean=>{
     if(!s||s.strategy||(s.type&&s.type!=='grid'))return false
@@ -89,6 +93,42 @@ function supported(view:View) {
   return safe(view)
 }
 
+// Preview routing without instantiating cards, subscribing or exposing gated contents.
+export function inventory(view:View,hass:HomeAssistant) {
+  const react:string[]=[], native:string[]=[]
+  let gated=false
+  const skip=(item:Managed)=>{
+    if(item.disabled)return true
+    if(!item.visibility?.length)return false
+    gated=true
+    return true
+  }
+  const visit=(c?:Card)=>{
+    if(!c||skip(c))return
+    const kind=convert(c)
+    if(kind==='conditional'){gated=true;return}
+    if(kind==='group'){c.cards!.forEach(visit);return}
+    const missing=kind==='single'?!hass.states[c.entity!]:kind==='list'&&
+      c.entities!.some(row=>!hass.states[typeof row==='string'?row:row.entity!])
+    const target=kind==='native'||missing?native:react
+    target.push(c.type)
+  }
+  const group=(g:Group)=>{
+    if(skip(g))return
+    g.cards?.forEach(visit)
+    g.sections?.forEach(group)
+    g.badges?.forEach(b=>{if(typeof b==='string'||(b&&!skip(b)))native.push('badge')})
+  }
+  try {
+    if(!supported(view))return null
+    visit(view.header?.card)
+    group({cards:view.cards,sections:view.sections,badges:view.badges})
+    if(view.sidebar)group(view.sidebar)
+    visit(view.footer?.card)
+    return {react,native,gated}
+  } catch {return null}
+}
+
 // HA installs these helpers when its first Lovelace panel loads. Share one wait per view.
 async function loadHelpers() {
   const env=window as Window & {loadCardHelpers?:()=>Promise<Helpers>}
@@ -104,7 +144,25 @@ function Gate({item,children}:{item:Managed;children:ReactNode}) {
 }
 
 function Conditional({item,children}:{item:Managed;children:ReactNode}) {
-  const {hass}=usePage(),{helpers,fallback}=useContext(Runtime)!
+  const hass=useContext(NativeHass)!
+  // The standard helper bundle doesn't export a visibility subscription on all
+  // versions. Evaluate only unambiguous state comparisons; never guess other rules.
+  const results=item.visibility!.map(rule=>{
+    if(!rule||typeof rule!=='object'||!plain(rule,['condition','entity','state','state_not']))return
+    if(!('condition' in rule&&rule.condition==='state'&&'entity' in rule&&typeof rule.entity==='string'))return
+    const value=hass.states[rule.entity]?.state
+    if(value===undefined||('state' in rule)===('state_not' in rule))return
+    const expected='state' in rule?rule.state:'state_not' in rule?rule.state_not:null
+    const values=Array.isArray(expected)?expected:[expected]
+    if(!values.length||values.some(v=>typeof v!=='string'))return
+    return values.includes(value)===('state' in rule)
+  })
+  if(results.every(r=>r!==undefined))return results.every(Boolean)?children:null
+  return <SubscribedCondition item={item}>{children}</SubscribedCondition>
+}
+
+function SubscribedCondition({item,children}:{item:Managed;children:ReactNode}) {
+  const hass=useContext(NativeHass)!,{helpers,fallback}=useContext(Runtime)!
   const latest=useRef(hass), subscription=useRef<Subscription|null>(null)
   const [allowed,set]=useState(false)
   useLayoutEffect(()=>{
@@ -129,15 +187,16 @@ function Conditional({item,children}:{item:Managed;children:ReactNode}) {
       subscription.current=null
       off?.unsubscribe()
     }
-  },[item,helpers,fallback])
+  },[item.visibility,item.entity,helpers,fallback])
   // Hide pending as well as denied items. No protected card is created until HA says yes.
   return allowed?children:null
 }
 
 function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;panel?:boolean}) {
-  const {hass}=usePage(),{helpers,fallback}=useContext(Runtime)!
+  const hass=useContext(NativeHass)!,{helpers,fallback}=useContext(Runtime)!
   const latest=useRef(hass),root=useRef<HTMLDivElement>(null)
   const [revision,rebuild]=useState(0)
+  const [unsupported,setUnsupported]=useState(false)
   useLayoutEffect(()=>{
     latest.current=hass
     const el=root.current?.firstElementChild as Embedded|null
@@ -159,18 +218,21 @@ function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;pan
       event.stopPropagation()
       if(active)rebuild(v=>v+1)
     }
+    const unavailable=()=>{if(active)setUnsupported(true)}
+    setUnsupported(false)
     helpers().then(api=>{
       if(!active)return
       const copy=structuredClone(config)
-      el=badge?api.createBadgeElement?.(copy):api.createCardElement(copy)
-      if(!el){fallback();return}
+      try {el=badge?api.createBadgeElement?.(copy):api.createCardElement(copy)}
+      catch {unavailable();return}
+      if(!el){unavailable();return}
       // A lazy custom element can start as a hidden error card. HA emits ll-rebuild on
       // registration, and ll-upgrade when a built-in element receives its implementation.
       el.addEventListener('ll-rebuild',retry,{once:true})
       el.addEventListener('ll-upgrade',upgrade,{once:true})
       if(el.localName==='hui-error-card'||el.localName==='hui-error-badge'){
-        if(el.style.display==='none')timer=window.setTimeout(fallback,6000)
-        else fallback()
+        if(el.style.display==='none')timer=window.setTimeout(unavailable,6000)
+        else unavailable()
         return
       }
       if(panel)el.layout='panel'
@@ -187,7 +249,12 @@ function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;pan
     }
   },[config,badge,panel,revision,helpers,fallback])
   const extra=picture(config)?' importPhoto':config.type==='markdown'?' importMarkdown':''
-  return <div className={badge?'importBadge':'nativeCard importNative'+extra} ref={root}/>
+  return <>
+    <div className={badge?'importBadge':'nativeCard importNative'+extra} hidden={unsupported} ref={root}/>
+    {unsupported&&<div className="card item" role="status">
+      {badge?'Badge':'Card'} unavailable: {config.type}. <button className="link" onClick={original}>Open original</button>
+    </div>}
+  </>
 }
 
 function Badges({items,scroll=false}:{items?:Badge[];scroll?:boolean}) {
@@ -203,6 +270,9 @@ function CardView({card,panel=false}:{card:Card;panel?:boolean}) {
   const {hass}=usePage(),kind=convert(card)
   let content:ReactNode
   if(kind==='heading')content=<h2 className="groupTitle">{card.heading}</h2>
+  else if(kind==='conditional')content=<Conditional item={{visibility:card.conditions}}>
+    <CardView card={card.card!}/>
+  </Conditional>
   else if(kind==='group'){
     const stacked=card.type==='vertical-stack'
     const columns=card.type==='horizontal-stack'?card.cards!.length:Number(card.columns)||3

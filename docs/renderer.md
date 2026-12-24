@@ -16,6 +16,26 @@ The production preview runs under `default-src 'none'; script-src 'self'; style-
 
 The loader needs same-origin module scripts. Three Geist WOFF2 files load beside the module; blocking same-origin fonts leaves system fallbacks. Static CSS is installed through `CSSStyleSheet` and `adoptedStyleSheets`, with layout changes through CSSOM. The renderer does not require inline script, inline style elements or `data:` fonts. A policy blocking the module prevents startup. Home Assistant itself needs its own assets and WebSocket connection; third-party cards, custom pages and the optional Chakra kit have separate requirements. Do not weaken your server policy to accommodate an untrusted card.
 
+## Dashboard compatibility
+
+Before enabling the renderer, open **Profile → Renderer** and select **Check** beside a dashboard. This requests only that dashboard's configuration through your existing session. It lists card counts and unique types by visible view, without loading card code, changing preferences or sending device commands. It counts leaf cards, not stack containers. Disabled items are skipped, gated content is not listed, and a generated or unsupported layout is marked for the original. It predicts routing, not whether a third-party resource is installed or working.
+
+These are production-bundle tests with fictional dashboard configurations and a **simulated** Home Assistant host. Native means the card configuration reached the host helper intact. It does not mean a third-party bundle, history database, map or live device was tested. See [dashboard corpus](../tests/corpus.mjs) and [interaction tests](../tests/run.mjs).
+
+| Configuration | Observed behavior |
+| --- | --- |
+| Generated strategy (`original-states`), unsupported custom layout | Original panel remains available; no attempt to recreate the generator or layout. |
+| Sections with headings, simple tiles and simple entity lists with header toggle disabled | React sections and rows; cards with custom actions go to HA. |
+| Manual dashboard with multiple views | React tabs navigate between visible views. A view restricted to a different account is absent. |
+| Panel with a picture entity and markdown, header and badge | React wrapper with native elements; the picture action is preserved. |
+| Masonry view with history graph, energy distribution, map, calendar and thermostat | Native card factories, in a responsive grid. No guarantee of pixel-identical masonry placement. |
+| Mushroom light, Button Card and Mini Graph Card configurations | Native factory handoff only. Install the corresponding resources in HA. No community bundles are redistributed. |
+| Native element after a state update | The same element receives the new authenticated `hass` object. |
+| State-based conditional card | Absent initially, mounts on match and unmounts when false. Other visibility rules require HA support; if the helper is absent the view stays native. |
+| Missing custom card returning an error element | Inline unavailable message with **Open original**. Sibling cards stay visible. The original may also need the missing resource. |
+
+The importer handles simple `state` and `state_not` comparisons against available entities. Unknown rules are not treated as permission to display a card. If the entire helper API fails, the renderer returns to the original panel. An individual lazy error element can request a rebuild before the six-second timeout. To recover even if the renderer cannot start, load `/config?home_reactor=off` in a fresh tab.
+
 ## What changes
 
 * The shell provides navigation, quick search, notifications, appearance, density and a page list. Search includes device names and panel titles. Desktop has a collapsible sidebar. Narrow screens use a drawer.
@@ -63,6 +83,8 @@ An optional panel provider can set `config.home_reactor.provider` to a read-only
 
 ## Verify a release
 
-Run `npm run build` and `npm test`. The tests use local Chrome or Chromium through Playwright. Set CHROME to the browser executable if necessary. They exercise the production file at three widths in two themes, card fallback, user changes, linked pages, navigation and recovery. The optional Chakra component kit is separate from the React shell bundle.
+Run `npm run build` and `npm test`. The default uses local Chrome or Playwright Chromium. Install Playwright's browser binaries and repeat with `BROWSER` set to `chromium`, `firefox` and `webkit` for the matrix. The tests exercise the production file at three widths in two themes, card fallback, user changes, linked pages, navigation and recovery. `npm run test:consumers` separately installs, builds and opens the Lite and Full packages.
+
+To repeat one Core/frontend pair from the [support matrix](../README.md#compatibility), create an empty Linux Python 3.14 virtual environment and install the matching `homeassistant` and `home-assistant-frontend` versions. From the checkout, run `python tests/ha_smoke.py off`, `python tests/ha_smoke.py all` and `python tests/ha_smoke.py flow` in separate processes. Each boots a temporary configuration on loopback, checks the default and compares served assets with the build. The flow case also unloads the entry.
 
 Check that the package and integration versions match, rebuild the committed bundle, and test both a clean installation and an upgrade on the target Home Assistant version. Verify opt-in, rollback, a non-admin account and a dashboard with custom cards. Record the tested versions and limitations in the release notes.

@@ -4,7 +4,7 @@ import css from './style.css?inline'
 import {Shell} from './Shell'
 import {loadProfiles,personalized,sources,type Profiles} from './profiles'
 import {editing,mappedRoute} from './replacements'
-import {maySee,navigate,type HomeAssistant} from './api'
+import {maySee,navigate,NativeHass,type HomeAssistant} from './api'
 import * as pages from './pages'
 import {isClassic,read,save,switched,type Preferences} from './prefs'
 
@@ -147,7 +147,9 @@ function start(){
       last=h;url=location.href
       mount.dataset.theme=theme()||(h.themes?.darkMode?'dark':'light')
       mount.dataset.density=prefs.compact?'compact':'regular'
-      root!.render(<Shell {...{path,hass:{...session,summaryHidden},layout,mount,prefs,change,native,show,panel,storageError,order,hidden}}/>)
+      root!.render(<NativeHass.Provider value={h}>
+        <Shell {...{path,hass:{...session,summaryHidden},layout,mount,prefs,change,native,show,panel,storageError,order,hidden}}/>
+      </NativeHass.Provider>)
     }catch{fail()}
   }
   const route=()=>{refresh(true);requestAnimationFrame(()=>refresh())}

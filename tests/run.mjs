@@ -2,6 +2,7 @@ import {chromium,firefox,webkit} from 'playwright'
 import {createServer} from 'node:http'
 import {existsSync,mkdirSync,readFileSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
+import {corpus} from './corpus.mjs'
 const assets=new Map([
   ['/preview/sample.js','text/javascript'],
   ['/preview/sample.css','text/css'],
@@ -73,6 +74,12 @@ try{
  await see('Original page')
  await button('Renderer').click()
  assert.equal(await toggle('Use React renderer').getAttribute('aria-checked'),'false')
+ assert.equal(await page.evaluate(()=>window.calls.includes('lovelace/config')),false)
+ await button('Check Downstairs').click()
+ await see('React: 4 · heading, tile, entities')
+ await see('Native: 2 · custom:sample-card, button')
+ assert.equal(await page.getByText('Private view').count(),0)
+ assert.equal(await page.evaluate(()=>localStorage.getItem('home-reactor:v1:sample')),null)
  await toggle('Use React renderer').click()
  await button('Close').click()
  await page.reload()
@@ -337,6 +344,7 @@ try{
  await button('Entry').click()
  await page.waitForFunction(()=>window.cards.some(c=>c.type==='entity'&&c.entity==='light.kitchen'&&c.show_name))
  await page.waitForFunction(()=>window.cards.some(c=>c.content==='Header'))
+ await corpus(page,go)
  assert.deepEqual([...new Set(errors)],[])
  console.log('Passed renderer interactions, import, classic choices, permissions, isolation and recovery')
 } catch(e){console.error([...new Set(errors)].slice(0,5));throw e}

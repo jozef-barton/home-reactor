@@ -61,6 +61,8 @@ export function registerPage(recipe: Recipe) {
 }
 
 export const Context = createContext<PageProps|null>(null)
+// Keep native elements on HA's own object, separate from personalized sidebar data.
+export const NativeHass = createContext<HomeAssistant|null>(null)
 export function usePage() {
   const p = useContext(Context)
   if (!p) throw Error('Page outside Home Reactor')

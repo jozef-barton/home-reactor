@@ -86,6 +86,24 @@ function PanelOption({panel,duplicate,...opts}:Options&{panel:Panel;duplicate:bo
     <span className="grow"><strong>{label}</strong><small>{active?help:'Original'}</small></span><Switch value={active} label={label} onChange={()=>opts.change({classic:switched(opts.prefs,path)})}/>
   </div>{open&&active&&(paired?<div className="subpages">{paired.views.map(v=><Toggle key={v.tab} {...opts} label={v.title} path={path+'/'+v.tab}/>)}</div>:dash?<Views panel={panel} {...opts}/>:<div className="subpages">{sections.filter(([p])=>redesignedSettings.includes(p)).map(([p,label])=><Toggle key={p} {...opts} label={label} path={path+'/'+p}/>)}</div>)}</div>
 }
+// Inspect only mounted cards, on demand. Do not enumerate gated configs or
+// intercept messages. A history card's handle is not a wire-level trace.
+function ViewCheck(){
+  const [summary,set]=useState('')
+  const {panel}=usePage()
+  if(panel.component_name!=='lovelace')return null
+  return <button className="rowMain item" onClick={event=>{
+    const root=event.currentTarget.getRootNode() as ShadowRoot
+    const main=root.host.getRootNode() as ShadowRoot
+    const original=main.querySelector('partial-panel-resolver ha-panel-lovelace')?.shadowRoot
+      ?.querySelector('hui-root')?.shadowRoot?.getElementById('view')
+    const graphs=[...root.querySelectorAll('main hui-history-graph-card')]
+    const count=(selector:string)=>root.querySelectorAll('main '+selector).length
+    const status=!original?'unknown':original.querySelector('hui-view')?'mounted':'detached'
+    const handles=graphs.every(el=>'_subscribed' in el)?graphs.filter(el=>'_subscribed' in el&&el._subscribed).length:'unknown'
+    set(`React cards: ${count('[data-react-card]')} · Native cards: ${count('.importNative > *')} · Hosted parts: ${count('.importRow > *, main .cardImage hui-image')} · Original view: ${status} · History handles: ${handles}/${graphs.length}`)
+  }}>{summary?`Refresh view check · ${summary}`:'Check current view'}</button>
+}
 export function RendererDialog({close,panels,...opts}:Options&{close:()=>void;panels:Panel[]}){
   const {prefs,change}=opts, {hass}=usePage()
   const [q,setQ]=useState('')
@@ -108,6 +126,7 @@ export function RendererDialog({close,panels,...opts}:Options&{close:()=>void;pa
       {selected&&<Compatibility key={selected.url_path} panel={selected}/>}
     </Section>}
     {prefs.enabled&&<>
+      <ViewCheck/>
       <h3>Appearance</h3><small>Auto follows Home Assistant.</small><Segments label="Theme" values={['Auto','Light','Dark']} current={prefs.theme==='auto'?'Auto':prefs.theme==='light'?'Light':'Dark'} choose={v=>change({theme:v.toLowerCase() as Preferences['theme']})}/>
       <div className="row item"><strong className="grow">Compact spacing</strong><Switch label="Compact spacing" value={prefs.compact} onChange={()=>change({compact:!prefs.compact})}/></div>
       <div className="between"><h3>Pages</h3>{!!prefs.classic.length&&<button className="link" onClick={()=>change({classic:[]})}>Use new on all</button>}</div>

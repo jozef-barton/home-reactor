@@ -99,8 +99,7 @@ export function Shell(props:HostProps){
   const dashboard=(p:Panel)=>['home','lovelace','custom','iframe'].includes(p.component_name)
   useLayoutEffect(()=>{
     layout(!enabled?'off':!native?'page':prefs.collapsed?'rail':'panel')
-    return ()=>layout('off')
-  },[enabled,native,prefs.collapsed,layout])
+  },[enabled,native,prefs.collapsed,layout,path])
   useEffect(()=>{
     open(false);find(false)
     mount.shadowRoot?.querySelector('main')?.scrollTo(0,0)

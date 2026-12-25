@@ -7,6 +7,7 @@ import {editing,mappedRoute} from './replacements'
 import {maySee,navigate,NativeHass,type HomeAssistant} from './api'
 import * as pages from './pages'
 import {isClassic,read,save,switched,type Preferences} from './prefs'
+import {suspend} from './suspend'
 
 type Main=HTMLElement&{hass?:HomeAssistant}
 const env=window as typeof window&{homeReactor?:ReturnType<typeof start>}
@@ -14,7 +15,7 @@ const moduleUrl=new URL(import.meta.url)
 const colorScheme=matchMedia('(prefers-color-scheme: dark)')
 const nativeDesktop=matchMedia('(min-width:871px)')
 
-function start(initial:boolean){
+function start(initial:boolean,release?:(handoff:boolean)=>void){
   let main:Main|undefined,mount:HTMLElement,style:CSSStyleSheet|undefined,root:Root|undefined
   let last:HomeAssistant|undefined,user='',url='',prefs:Preferences,native=false,storageError=false
   let profiles:Profiles=new Map(), providers='',request=0
@@ -39,8 +40,12 @@ function start(initial:boolean){
     order=[];hidden=[];summaryHidden=new Set()
   }
   let broken='',fonts=false,cleaning=false
+  let resume:(()=>void)|undefined
   const layout=(mode:'page'|'panel'|'off'|'rail')=>{
     if(!style)return
+    release?.(mode==='page');release=undefined
+    if(mode==='page'&&main)resume??=suspend(main)
+    else {resume?.();resume=undefined}
     const width=mode==='rail'?68:236
     mount.toggleAttribute('native-desktop',nativeDesktop.matches)
     style.replaceSync(mode==='off'?'':mode==='page'?'ha-drawer{display:none!important}':
@@ -192,8 +197,8 @@ function start(initial:boolean){
     if(prefs?.enabled&&prefs.classic.includes(path)!==classic)change({classic:switched(prefs,path)})
   }}
 }
-export function install(initial:boolean){
+export function install(initial:boolean,release?:(handoff:boolean)=>void){
   if(env.homeReactor)return
-  env.homeReactor=start(initial)
+  env.homeReactor=start(initial,release)
   window.dispatchEvent(new Event('home-reactor-ready'))
 }

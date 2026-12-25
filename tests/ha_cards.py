@@ -105,7 +105,15 @@ DASHBOARD = {
             {"type": "button", "name": "Bench info", "entity": SENSOR, "tap_action": {"action": "more-info"}},
             {"type": "glance", "entities": [LIGHT, SENSOR]},
             {"type": "sensor", "entity": SENSOR, "graph": "line", "hours_to_show": 1},
-            {"type": "markdown", "content": "## Workshop\n**Bench** is ready."}]},
+             {"type": "markdown", "content": "## Workshop\n**Bench** is ready."}]},
+        {"title": "Advanced", "path": "advanced", "cards": [
+            {"type": "tile", "entity": LIGHT, "features": [{"type": "light-brightness"}]},
+            {"type": "entities", "entities": [{"type": "custom:example-row", "entity": LIGHT}]},
+            {"type": "button", "entity": LIGHT, "tap_action": {"action": "fire-dom-event"}},
+            {"type": "picture-entity", "entity": "camera.bench", "camera_view": "live"},
+            {"type": "markdown", "content": '{{ states("light.bench") }}'},
+            {"type": "entity", "entity": LIGHT, "card_mod": {"style": "ha-card {color:red}"}},
+            {"type": "custom:mushroom-light-card", "entity": LIGHT}]},
     ],
 }
 
@@ -136,6 +144,7 @@ async def main(root, resources):
     }
 
     async def update(n):
+        hass.states.async_set("camera.bench", "unavailable", {"friendly_name": "Bench camera"})
         hass.states.async_set(SENSOR, str(n), {
             "friendly_name": "Bench temperature", "device_class": "temperature",
             "unit_of_measurement": "°C", "state_class": "measurement"})

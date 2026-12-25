@@ -42,7 +42,7 @@ export async function corpus(page, go) {
     {type:'history-graph',entities:['sensor.kitchen']}, {type:'energy-distribution'},
     {type:'map',entities:['device_tracker.example']}, {type:'calendar',entities:['calendar.home']},
     {type:'thermostat',entity:'climate.main',features:[{type:'climate-hvac-modes'}]},
-    {type:'custom:mushroom-light-card',entity:'light.kitchen'},
+    {type:'custom:mushroom-light-card',entity:'light.kitchen',show_brightness_control:true},
     {type:'custom:button-card',entity:'light.kitchen',tap_action:{action:'more-info'}},
     {type:'custom:mini-graph-card',entities:['sensor.kitchen']}
   ]

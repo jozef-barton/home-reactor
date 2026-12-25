@@ -1,7 +1,9 @@
 import {bindGestures,service,type Actions,type Command,type Fields} from './actions'
-import {interpret,type Bindings} from './model'
+import {interpret,setBrightness,type Bindings} from './model'
 
 export type DomBindings = Bindings & {
+  camera?:(id:string)=>HTMLElement
+  customRow?:(config:Fields)=>HTMLElement
   dispatch?:(command:Command)=>void|Promise<void>
   history?:number[]
   forecast?:{datetime:string;condition:string;temperature:number}[]
@@ -15,7 +17,7 @@ export function renderCard(root:HTMLElement, config:Fields, bindings:DomBindings
   cleanup.get(root)?.()
   cleanup.delete(root)
   const model=interpret(config,bindings)
-  if(!model||config.disabled||config.visibility){
+  if(!model||config.disabled||config.visibility||(model.camera&&!bindings.camera)||(model.customRows&&!bindings.customRow)){
     root.replaceChildren()
     return false
   }
@@ -23,6 +25,7 @@ export function renderCard(root:HTMLElement, config:Fields, bindings:DomBindings
   const card=document.createElement('section')
   card.className='hr-card'
   card.dataset.card=type
+  if(model.color)card.style.color=model.color
   const dispose:(()=>void)[]=[]
   cleanup.set(root,()=>dispose.forEach(stop=>stop()))
   function add<K extends keyof HTMLElementTagNameMap>(tag:K,text='',parent:HTMLElement=card){
@@ -45,12 +48,15 @@ export function renderCard(root:HTMLElement, config:Fields, bindings:DomBindings
   function button(label:string,commands:Actions,disabled=false){
     const el=add('button',label)
     el.type='button'
-    el.disabled=disabled||!bindings.dispatch
+    el.disabled=disabled||(!bindings.dispatch&&!Object.values(commands).some(c=>c.kind==='event'))
     dispose.push(bindGestures(el,()=>commands,run))
     return el
   }
   const interactive=(a:Actions)=>!!(a.tap||a.hold||a.double)
   if(title)add('h2',title)
+  if(model.camera){
+    card.append(bindings.camera!(model.camera))
+  }
   if(image){
     const events=type==='picture-entity'?rows[0].actions:actions
     const img=add('img','',interactive(events)?button('',events):card)
@@ -63,11 +69,21 @@ export function renderCard(root:HTMLElement, config:Fields, bindings:DomBindings
   }
   if(!image&&interactive(actions))button('Run action',actions)
   if(headerToggle)button(headerToggle.service==='turn_on'?'Turn all on':'Turn all off',{tap:headerToggle})
-  for(const row of rows){
+  for(let i=0,j=0;i<rows.length+(model.customRows?.size||0);i++){
+    const custom=model.customRows?.get(i)
+    if(custom){card.append(bindings.customRow!(structuredClone(custom)));continue}
+    const row=rows[j++]
     const label=[row.name,row.text].filter(Boolean).join(' · ')
     if(interactive(row.actions))button(label,row.actions)
     else add('p',label)
     if(row.toggle)button(row.state==='on'?'Turn off':'Turn on',{tap:row.toggle},!row.online)
+  }
+  if(model.brightness!==undefined){
+    const input=add('input')
+    input.type='range';input.value=String(model.brightness)
+    input.setAttribute('aria-label',`${rows[0].name} brightness`)
+    input.disabled=!rows[0].online||!bindings.dispatch
+    input.onchange=()=>{if(!input.disabled)void run(setBrightness(rows[0].id,input.valueAsNumber))}
   }
   if(model.subtitle)add('p',model.subtitle)
   if(scale){

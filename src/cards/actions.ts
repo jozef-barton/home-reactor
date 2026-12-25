@@ -2,6 +2,7 @@ export type Fields = Record<string, unknown>
 export type Command = (
   | {kind:'info'; id:string}
   | {kind:'navigate'; path:string}
+  | {kind:'event'; detail:Fields}
   | {kind:'service'; domain:string; service:string; data?:Fields; target?:Fields}
 ) & {confirm?:string}
 export type Dispatch = (command:Command)=>Promise<void>
@@ -26,6 +27,9 @@ export function actions(config:Fields, id:string, defaults:Actions):Actions|null
     const allowed = ['action','confirmation']
     let command:Command
     switch (a.action) {
+      case 'fire-dom-event':
+        command={kind:'event',detail:a}
+        break
       case 'none':
         if (!only(a,['action'])) return null
         delete result[key]
@@ -82,7 +86,12 @@ export function bindGestures(el:HTMLButtonElement, read:()=>Actions, run:(comman
   }
   const fire = (key:keyof Actions) => {
     const command=read()[key]
-    if (command && el.isConnected && !el.disabled) run(command)
+    if (!command || !el.isConnected || el.disabled) return
+    if(command.kind==='event'){
+      if(!command.confirm||window.confirm(command.confirm)){
+        el.dispatchEvent(new CustomEvent('ll-custom',{bubbles:true,composed:true,detail:structuredClone(command.detail)}))
+      }
+    }else run(command)
   }
   el.addEventListener('pointerdown',e=>{
     if (e.button!==0 || !e.isPrimary) return

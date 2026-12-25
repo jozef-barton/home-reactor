@@ -28,6 +28,7 @@ type Embedded = HTMLElement & {hass?:HomeAssistant;layout?:string;preview?:boole
 type Subscription = {update:(h:HomeAssistant)=>void;unsubscribe:()=>void}
 type Helpers = {
   createCardElement:(card:Card)=>Embedded
+  createRowElement?:(card:Card)=>Embedded
   createBadgeElement?:(card:Card)=>Embedded
   subscribeVisibility?:(h:HomeAssistant,conditions:unknown[],change:(status:'visible'|'hidden'|'unknown',error?:string)=>void,context:{entity_id?:string})=>Subscription
 }
@@ -141,7 +142,11 @@ export function inventory(view:View,hass:HomeAssistant) {
     if(kind==='group'){c.cards!.forEach(visit);return}
     const plan=classify(c,hass)
     if(plan.kind==='native'){native.push(c.type);reasons.add(`${c.type}: ${plan.reason}`)}
-    else react.push(c.type)
+    else {
+      react.push(c.type)
+      if(plan.model.camera)reasons.add('picture-entity: HA live camera player')
+      if(plan.model.customRows)reasons.add('entities: requires installed custom rows')
+    }
   }
   const group=(g:Group)=>{
     if(skip(g))return
@@ -228,7 +233,7 @@ function usesCardMod(value:unknown):boolean {
   return !!value&&typeof value==='object'&&('card_mod' in value||Object.values(value).some(usesCardMod))
 }
 
-function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;panel?:boolean}) {
+function Native({config,badge=false,panel=false,row=false}:{config:Card;badge?:boolean;panel?:boolean;row?:boolean}) {
   const hass=useContext(NativeHass)!,{helpers,fallback,styles}=useContext(Runtime)!
   const latest=useRef(hass),root=useRef<HTMLDivElement>(null)
   const [revision,rebuild]=useState(0)
@@ -261,14 +266,14 @@ function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;pan
       if(!active)return
       try {
         const copy=structuredClone(config)
-        el=badge?api.createBadgeElement?.(copy):api.createCardElement(copy)
+        el=row?api.createRowElement?.(copy):badge?api.createBadgeElement?.(copy):api.createCardElement(copy)
       }catch {unavailable();return}
       if(!(el instanceof HTMLElement)){el=undefined;unavailable();return}
       // A lazy custom element can start as a hidden error card. HA emits ll-rebuild on
       // registration, and ll-upgrade when a built-in element receives its implementation.
       el.addEventListener('ll-rebuild',retry,{once:true})
       el.addEventListener('ll-upgrade',upgrade,{once:true})
-      if(el.localName==='hui-error-card'||el.localName==='hui-error-badge'){
+      if(['hui-error-card','hui-error-badge','hui-error-entity-row'].includes(el.localName)){
         if(el.style.display==='none')timer=window.setTimeout(unavailable,6000)
         else unavailable()
         return
@@ -287,12 +292,12 @@ function Native({config,badge=false,panel=false}:{config:Card;badge?:boolean;pan
       el?.removeEventListener('ll-upgrade',upgrade)
       mount.replaceChildren()
     }
-  },[config,badge,panel,revision,helpers,fallback,styles])
+  },[config,badge,panel,row,revision,helpers,fallback,styles])
   const extra=picture(config)?' importPhoto':config.type==='markdown'?' importMarkdown':''
   return <>
-    <div className={badge?'importBadge':'nativeCard importNative'+extra} hidden={unsupported} ref={root}/>
+    <div className={row?'importRow':badge?'importBadge':'nativeCard importNative'+extra} hidden={unsupported} ref={root}/>
     {unsupported&&<div className="card item" role="status">
-      {badge?'Badge':'Card'} unavailable: {config.type}. <button className="link" onClick={original}>Open original</button>
+      {row?'Row':badge?'Badge':'Card'} unavailable: {config.type}. <button className="link" onClick={original}>Open original</button>
     </div>}
   </>
 }
@@ -319,6 +324,31 @@ function CardView({card,panel=false}:{card:Card;panel?:boolean}) {
   return <Gate item={card}><CardGuard card={card}><CardBody card={card} panel={panel}/></CardGuard></Gate>
 }
 
+// The helper module registers hui-image. Let HA negotiate authenticated
+// camera transport; the surrounding card and gestures belong to React.
+function Camera({id,unavailable}:{id:string;unavailable:()=>void}){
+  const host=useContext(NativeHass)!,{helpers}=useContext(Runtime)!
+  const ref=useRef<HTMLSpanElement>(null),latest=useRef(host)
+  useLayoutEffect(()=>{
+    latest.current=host
+    const player=ref.current?.firstElementChild as Embedded|null
+    if(player)player.hass=host
+  },[host])
+  useLayoutEffect(()=>{
+    let active=true
+    const mount=ref.current!
+    helpers().then(()=>{
+      if(!active)return
+      if(!customElements.get('hui-image'))return unavailable()
+      const player=document.createElement('hui-image')
+      Object.assign(player,{entity:id,cameraImage:id,cameraView:'live',hass:latest.current})
+      mount.replaceChildren(player)
+    }).catch(()=>{if(active)unavailable()})
+    return ()=>{active=false;mount.replaceChildren()}
+  },[id,helpers,unavailable])
+  return <span ref={ref}/>
+}
+
 const BoundView=memo(ReactCard)
 function Leaf({card,panel}:{card:Card;panel:boolean}){
   const page=usePage(),host=page.hass
@@ -329,8 +359,13 @@ function Leaf({card,panel}:{card:Card;panel:boolean}){
   // Single-entity cards can skip unrelated state updates.
   const source=card.entity&&!card.entities?host.states[card.entity]:host.states
   const plan=useMemo(()=>classify(card,host),[card,source,host.connected,host.entities,host.formatEntityState])
-  if(plan.kind==='native')return <Native config={card} panel={panel}/>
-  return <BoundView key={card.type+':'+(plan.model.rows[0]?.id||'')} model={plan.model} data={data} dispatch={dispatch}/>
+  const [failed,setFailed]=useState<Card>()
+  const unavailable=useMemo(()=>()=>setFailed(card),[card])
+  if(plan.kind==='native'||failed===card)return <Native config={card} panel={panel}/>
+  const {camera,customRows}=plan.model
+  return <BoundView key={card.type+':'+(plan.model.rows[0]?.id||'')} model={plan.model} data={data} dispatch={dispatch}
+    camera={camera&&<Camera id={camera} unavailable={unavailable}/>}
+    customRows={customRows&&new Map([...customRows].map(([i,spec])=>[i,<Native key={i} config={spec as Card} row/>]))}/>
 }
 
 function CardBody({card,panel}:{card:Card;panel:boolean}) {

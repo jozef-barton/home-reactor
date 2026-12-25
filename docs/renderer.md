@@ -53,9 +53,9 @@ if (!HomeReactorCards.renderCard(root, config, { states })) {
 }
 ```
 
-Supply fresh bindings on each render. Vanilla creates ordinary DOM nodes and accepts optional `dispatch`, `history`, `forecast`, `tasks` and `shoppingList` inputs. It makes no connection and cannot mount an HA fallback by itself. Without a dispatcher its controls are disabled. To customize the generated script in this repository edit [dom.ts](../src/cards/dom.ts) and run `npm run build`. Using the shipped script requires no build.
+Supply fresh bindings on each render. Vanilla creates ordinary DOM nodes and accepts optional `dispatch`, `history`, `forecast`, `tasks` and `shoppingList` inputs. It makes no connection and cannot mount an HA fallback by itself. Service controls need a dispatcher. `camera(id)` and `customRow(config)` may supply host elements; without them those configurations return `false`. To customize the generated script in this repository edit [dom.ts](../src/cards/dom.ts) and run `npm run build`. Using the shipped script requires no build.
 
-The [fixed corpus](../tests/common.mjs) includes **one example per family**. On `d0870d0` React handled 4/18 and HA handled 14/18. The current React renderer and standalone vanilla script each handled 18/18. Including seven deliberately advanced configurations, React went from **4/25 (16%) to 18/25 (72%)**. All seven advanced examples still use HA in the integration and return `false` in vanilla. These are fixture counts, not usage statistics or a claim of full feature parity.
+The [fixed corpus](../tests/common.mjs) includes **one common example per family** plus seven advanced configurations. React and vanilla each handle 18/18 common examples. Across the full set, React card layouts went from 4/25 (`d0870d0`) to 18/25 (`ae3dd61`) to **25/25 with two hosted parts**. **23/25** need no native visual component. Standalone vanilla handles those 23 without host elements. These are fixture counts, not usage statistics or full feature parity.
 
 | Examples | Scope |
 | --- | --- |
@@ -63,9 +63,21 @@ The [fixed corpus](../tests/common.mjs) includes **one example per family**. On 
 | Gauge, sensor | Meter with thresholds; numeric line history. React uses timestamps and keeps extrema per horizontal pixel. |
 | Light, media-control, thermostat | Brightness presets, supported playback controls, single target temperature steps and HVAC modes. Use the original for richer controls. |
 | Weather-forecast, todo-list, shopping-list | Up to five forecast entries; add and complete tasks where supported. Ambiguous shopping lists stay with HA. |
-| Picture, picture-entity, picture-glance, Markdown | Local static images; plain text, headings and bold. Live cameras, templates, HTML and rich formatting stay with HA. |
+| Picture, picture-entity, picture-glance, Markdown | Local static images; plain text, headings and bold. HTML and rich formatting stay with HA. |
 
-Tap, hold (Alt+Enter) and double-tap (Shift+Enter) can invoke more-info, toggle, local navigation or a service with data and targets. Simple confirmations require acceptance. Exemptions, unsupported gestures, custom resources, `card_mod` and extra feature configurations go to HA. The compatibility check reports reasons and flags simplified layouts. The original panel remains mounted for recovery; see the [measured history cost](cards.md#history-cost).
+Tap, hold (Alt+Enter) and double-tap (Shift+Enter) support more-info, toggle, local navigation and services with data and targets. Simple confirmations require acceptance. Exemptions and unrecognized options stay with HA.
+
+| Advanced example | What the importer handles |
+| --- | --- |
+| Light tile | One `light-brightness` slider on a dimmable light. Commit a percentage or turn off at zero. |
+| Custom Entities row | React owns the list and header. HA creates the installed row from `type` and `entity`. The test supplies an example row; missing resources still need installation. |
+| Button action | `fire-dom-event` emits a bubbling, composed `ll-custom` with the configured detail. The consumer must listen for it. |
+| Live picture-entity | React owns the card and gestures. HA's `hui-image` owns authenticated playback. Tested with an offline camera in Core, not a live video feed. |
+| Markdown | One standalone `{{ states("domain.object") }}` lookup, updated as literal text. Richer templates stay with HA. |
+| Styled entity | A single `ha-card` foreground color from a limited named or hex palette. Other card-mod styles use the installed resource. |
+| Mushroom light | Basic light state and brightness, toggle on tap and more-info on hold. Cards requesting extra controls still use Mushroom. |
+
+Before opt-in the compatibility check reports reasons and simplified layouts. On an imported dashboard, **Page settings → Check current view** counts mounted cards, hosted parts, the original view and available history-graph subscription handles. This snapshot is not a network trace. See [history measurements](cards.md#history-cost).
 
 ## What changes
 

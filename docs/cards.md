@@ -25,14 +25,14 @@ The heading and simple entity row were React controls. Home Assistant created th
 
 In a separate view the gauge, button, glance, sensor line and plain Markdown rendered as five React cards, with zero hosted elements in the overlay. The meter read 18, recorder data drew the React line and the button opened HA's more-info dialog.
 
-The original HA panel stays mounted behind the overlay. In fresh Chromium tabs the test counted outgoing history commands at startup on the Core/frontend pair above:
+The renderer disconnects the original `hui-view` while importing a dashboard. The Lovelace configuration host remains available to helpers and dashboard templates. Unsupported views, editing and **Open original** restore the native view. The previous version (`ae3dd61`) left an extra history stream behind each example. Fresh Chromium tabs now send these commands at startup on the Core/frontend pair above:
 
 | Fixture | Original only (`?home_reactor=off`) | Hybrid |
 | --- | --- | --- |
-| One hosted `history-graph` | 1 HA graph, 1 `history/stream` | 2 HA graphs, 2 `history/stream` |
-| One reinterpreted sensor line | 1 HA graph, 1 `history/stream` | 1 hidden HA graph, 1 `history/stream` plus 1 React `history/history_during_period` |
+| One hosted `history-graph` | 1 HA graph, 1 `history/stream` | 1 HA graph, 1 `history/stream` |
+| One reinterpreted sensor line | 1 HA graph, 1 `history/stream` | 0 HA graphs, 0 streams, 1 `history/history_during_period` |
 
-These counts measure startup requests, not ongoing bandwidth. The React history query refreshes every two minutes while visible. For a history-heavy view, switch that view to the original in Renderer settings to avoid the extra work.
+These counts measure startup requests, not ongoing bandwidth. The React history query refreshes every two minutes while visible. A delayed or failed renderer download releases the original after four seconds. If the original starts first, its stream may open before the view disconnects.
 
 ## Repeat locally
 

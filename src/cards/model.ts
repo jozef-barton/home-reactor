@@ -8,6 +8,7 @@ export type Reading = {
   actions:Actions; toggle?:Command
 }
 export type Control = {label:string; command:Command}
+export const setBrightness=(id:string,pct:number)=>pct===0?service(id,'turn_off'):service(id,'turn_on',{brightness_pct:pct})
 export type Scale = {value:number; min:number; max:number; tone?:'green'|'yellow'|'red'}
 export type Block = {level:number; parts:{text:string; bold:boolean}[]}
 export type ForecastType = 'daily'|'hourly'|'twice_daily'
@@ -17,6 +18,7 @@ export type Detail =
   | {kind:'tasks'; canAdd:boolean; canEdit:boolean; revision:string}
 export type Model = {
   type:string; title?:string; rows:Reading[]; controls:Control[]
+  color?:string; brightness?:number; camera?:string; customRows?:Map<number,Fields>
   image?:string; blocks?:Block[]; scale?:Scale; detail?:Detail; subtitle?:string
   columns?:number; headerToggle?:Extract<Command,{kind:'service'}>; actions?:Actions
 }
@@ -29,9 +31,12 @@ const number = (v:unknown):v is number => typeof v==='number' && Number.isFinite
 const localImage = (v:unknown):v is string => typeof v==='string' && /^\/(local|api\/image\/serve)\//.test(v) &&
   !/[\\\s{}]|(?:^|\/)\.\.(?:\/|$)/.test(v)
 
-// This deliberately small Markdown subset creates text nodes only. Let HA
-// handle templates, HTML, links, code, lists and other rich formatting.
-function markdown(content:unknown):Block[]|undefined {
+// A standalone states() lookup yields literal text, never markup or code.
+function markdown(content:unknown,states:States):Block[]|undefined {
+  const lookup=text(content).match(/^\s*\{\{\s*states\(\s*(['"])([a-z_][a-z0-9_]*\.[a-z0-9_]+)\1\s*\)\s*\}\}\s*$/)
+  if(lookup&&typeof states[lookup[2]]?.state==='string'){
+    return [{level:0,parts:[{text:states[lookup[2]].state,bold:false}]}]
+  }
   if (typeof content!=='string' || /[<>`[\]{}_|~\\]|^\s*(?:[-+*] |\d+\. |#{4}|---)/m.test(content)) return
   const blocks:Block[]=[]
   for (const line of content.split(/\r?\n/)) {
@@ -51,7 +56,7 @@ function reading(c:Fields, b:Bindings, type:string):Reading|undefined {
   const name=text(c.name)||text(a.friendly_name)||id.split('.')[1].replaceAll('_',' ')
   const online=b.connected!==false && !['unknown','unavailable'].includes(state)
   const toggle=canToggle(id)
-  const button=type==='button'
+  const button=type==='button'||type==='custom:mushroom-light-card'
   const defaults:Actions=button && toggle ? {tap:service(id,'toggle'),hold:info(id)} : {tap:info(id)}
   const bound=actions(c,id,defaults)
   if (!bound) return
@@ -97,13 +102,15 @@ export function interpret(c:Fields, b:Bindings):Model|undefined {
     return
   }
   if (type==='markdown' && fits('title','content',...gestures)) {
-    const blocks=markdown(c.content), bound=actions(c,'',{})
+    const blocks=markdown(c.content,b.states), bound=actions(c,'',{})
     if (blocks && bound) return {...m,blocks,actions:bound}
     return
   }
   if (type==='picture' || type==='picture-glance' || type==='picture-entity') {
-    if (!localImage(c.image)) return
-    m.image=c.image
+    if(type==='picture-entity'&&c.camera_view==='live'&&text(c.entity).startsWith('camera.')&&!('image' in c)){
+      m.camera=text(c.entity)
+    }else if(localImage(c.image)&&!('camera_view' in c))m.image=c.image
+    else return
     if (type!=='picture-entity') {
       const bound=actions(c,'',{})
       if (!bound) return
@@ -119,8 +126,13 @@ export function interpret(c:Fields, b:Bindings):Model|undefined {
       if (!number(c.columns) || !Number.isInteger(c.columns) || c.columns<1 || c.columns>12) return
       m.columns=c.columns
     }
-    for (const row of c.entities) {
+    for (const [index,row] of c.entities.entries()) {
       const spec=typeof row==='string'?{entity:row}:row
+      if(type==='entities'&&record(spec)&&/^custom:[a-z][a-z0-9_-]*-[a-z0-9_-]+$/.test(text(spec.type))&&
+          only(spec,['type','entity'])&&typeof spec.entity==='string'&&b.states[spec.entity]){
+        ;(m.customRows??=new Map()).set(index,spec)
+        continue
+      }
       if (!record(spec) || !only(spec,entityFields)) return
       const item=reading(spec,b,type)
       if (!item) return
@@ -130,6 +142,10 @@ export function interpret(c:Fields, b:Bindings):Model|undefined {
     }
     if (type==='entities' && c.show_header_toggle!==false) {
       const targets=m.rows.filter(r=>r.toggle && r.online)
+      for(const spec of m.customRows?.values()||[]){
+        const item=reading({entity:spec.entity},b,type)
+        if(item?.toggle&&item.online)targets.push(item)
+      }
       if (targets.length) m.headerToggle={kind:'service',domain:'homeassistant',
         service:targets.some(r=>r.state==='on')?'turn_off':'turn_on',target:{entity_id:targets.map(r=>r.id)}}
     }
@@ -137,9 +153,10 @@ export function interpret(c:Fields, b:Bindings):Model|undefined {
   }
 
   const options:Record<string,string[]>={
-    tile:[], entity:[], button:['title','show_state'], gauge:['min','max','severity'],
+    tile:['features'], entity:['card_mod'], button:['title','show_state'], gauge:['min','max','severity'],
+    'custom:mushroom-light-card':[],
     sensor:['graph','hours_to_show'], light:[], 'media-control':[], thermostat:[],
-    'weather-forecast':['forecast_type','show_forecast'], 'picture-entity':['image'],
+    'weather-forecast':['forecast_type','show_forecast'], 'picture-entity':['image','camera_view'],
     'todo-list':['title'], 'shopping-list':['title']
   }
   if (!Object.hasOwn(options,type) || !fits(...entityFields,...options[type])) return
@@ -153,6 +170,27 @@ export function interpret(c:Fields, b:Bindings):Model|undefined {
   const features=Number(a.supported_features)||0
   const add=(label:string, name:string, data?:Fields)=>m.controls.push({label,command:service(id,name,data)})
   switch (type) {
+    case 'tile':
+      if('features' in c){
+        if(!Array.isArray(c.features)||c.features.length!==1||!record(c.features[0])||
+           !only(c.features[0],['type'])||c.features[0].type!=='light-brightness'||!id.startsWith('light.')||
+           !Array.isArray(a.supported_color_modes)||!a.supported_color_modes.some(mode=>
+             ['brightness','color_temp','hs','xy','rgb','rgbw','rgbww','white'].includes(mode)))return
+        m.brightness=state==='on'&&number(a.brightness)?Math.round(a.brightness*100/255):0
+      }
+      break
+    case 'entity':
+      if('card_mod' in c){
+        if(!record(c.card_mod)||!only(c.card_mod,['style']))return
+        const color=text(c.card_mod.style).match(/^\s*ha-card\s*\{\s*color\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3}|red|blue|green|black|white|orange|purple|gray|yellow)\s*;?\s*\}\s*$/i)
+        if(!color)return
+        m.color=color[1]
+      }
+      break
+    case 'custom:mushroom-light-card':
+      if(!id.startsWith('light.'))return
+      if(row.online&&state==='on'&&number(a.brightness))row.text=`${Math.round(a.brightness*100/255)}%`
+      break
     case 'button':
       if (c.show_state!==true) row.text=''
       break

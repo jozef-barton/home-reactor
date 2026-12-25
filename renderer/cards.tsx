@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react'
 import {bindGestures,service,type Actions,type Command,type Dispatch} from '../src/cards/actions'
-import type {Block,Detail,ForecastType,Model,Reading} from '../src/cards/model'
+import {setBrightness,type Block,type Detail,type ForecastType,type Model,type Reading} from '../src/cards/model'
 import {Icon,Switch,Trend,type Sample} from './components'
 import {State,useLoad} from './api'
 
@@ -102,8 +102,21 @@ export function TaskList({id,detail,load,dispatch}:TaskProps) {
   </>
 }
 
-export type CardProps={model:Model;dispatch:Dispatch;data:CardData}
-export function ReactCard({model,dispatch,data}:CardProps) {
+function Brightness({value,reading,run,busy}:{value:number;reading:Reading;run:Run;busy:boolean}){
+  const ref=useRef<HTMLInputElement>(null)
+  useLayoutEffect(()=>{ref.current!.value=String(value)},[value,reading.id])
+  useLayoutEffect(()=>{
+    const input=ref.current!
+    const commit=()=>{if(!input.disabled)run(setBrightness(reading.id,input.valueAsNumber))}
+    input.addEventListener('change',commit)
+    return ()=>input.removeEventListener('change',commit)
+  },[reading.id,run])
+  return <input ref={ref} type="range" min="0" max="100" disabled={busy||!reading.online}
+    aria-label={`${reading.name} brightness`}/>
+}
+
+export type CardProps={model:Model;dispatch:Dispatch;data:CardData;camera?:ReactNode;customRows?:Map<number,ReactNode>}
+export function ReactCard({model,dispatch,data,camera,customRows}:CardProps) {
   const {type,title,rows,controls,actions={},blocks,image,scale,detail,headerToggle}=model
   const first=rows[0]
   const [busy,setBusy]=useState(false),[failed,fail]=useState(false)
@@ -118,13 +131,16 @@ export function ReactCard({model,dispatch,data}:CardProps) {
     <Trigger actions={actions} className="cardHeading" run={run}>{title}</Trigger>{error}
   </h2>
   const grid=type==='glance'||type==='picture-glance'
-  return <section className="card interpreted" data-react-card={type}>
+  const items:ReactNode[]=rows.map((reading,i)=><ReadingRow key={reading.id+':'+i} reading={reading} run={run} busy={busy}/>)
+  customRows?.forEach((node,i)=>items.splice(i,0,node))
+  return <section className="card interpreted" data-react-card={type} style={model.color?{color:model.color}:undefined}>
     {(title||headerToggle)&&<div className="sectionHead">
       {title&&<h2>{title}</h2>}
       {headerToggle&&<button className="outline" disabled={busy} onClick={()=>run(headerToggle)}>
         {headerToggle.service==='turn_on'?'Turn all on':'Turn all off'}
       </button>}
     </div>}
+    {camera&&<Trigger className="cardImage" run={run} actions={first.actions} label={first.name}>{camera}</Trigger>}
     {image&&<Trigger className="cardImage" run={run} actions={type==='picture-entity'?first.actions:actions}>
       <img src={image} alt={title||first?.name||'Dashboard picture'}/>
     </Trigger>}
@@ -132,9 +148,10 @@ export function ReactCard({model,dispatch,data}:CardProps) {
       {(actions.tap||actions.hold||actions.double)&&<Trigger actions={actions} run={run} className="outline">Run action</Trigger>}
     </div>}
     <div className={grid?'cardGlance':undefined} style={model.columns?{gridTemplateColumns:`repeat(${model.columns},minmax(0,1fr))`}:undefined}>
-      {rows.map((reading,i)=><ReadingRow key={reading.id+':'+i} reading={reading} run={run} busy={busy}/>)}
+      {items}
     </div>
     {model.subtitle&&<p>{model.subtitle}</p>}
+    {model.brightness!==undefined&&<Brightness reading={first} value={model.brightness} run={run} busy={busy}/>}
     {scale&&<meter aria-label={first.name} min={scale.min} max={scale.max} value={scale.value} data-tone={scale.tone}/>}
     {!!controls.length&&<div className="cardControls">{controls.map(({label,command})=>
       <button key={label} className="outline" disabled={busy||!first.online} onClick={()=>run(command)}>{label}</button>)}</div>}

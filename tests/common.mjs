@@ -39,6 +39,7 @@ export function installFixtures(cards) {
   const host = document.querySelector('home-assistant').shadowRoot.querySelector('home-assistant-main')
   const {hass} = host
   const states = {...hass.states}
+  states['camera.bench']={entity_id:'camera.bench',state:'idle',attributes:{friendly_name:'Bench camera'}}
   for (const [id, attributes] of Object.entries({
     'light.kitchen':{brightness:128,supported_color_modes:['brightness']},
     'climate.main':{current_temperature:19,temperature:21,target_temp_step:0.5,min_temp:15,max_temp:28,hvac_modes:['heat','off']},
@@ -74,7 +75,7 @@ export async function measure(page, go) {
 
 export async function commonCards(page, go, engine) {
   await page.evaluate(()=>localStorage.clear())
-  assert.deepEqual(await measure(page,go),[18,7])
+  assert.deepEqual(await measure(page,go),[25,0])
   await go('/home')
   await page.evaluate(installFixtures,[...common,...complex])
   await page.evaluate(()=>{
@@ -82,7 +83,15 @@ export async function commonCards(page, go, engine) {
     window.services=[]
     host.hass.callService=async(...args)=>{window.services.push(args)}
     window.originalCards=[]
-    window.loadCardHelpers=async()=>({createCardElement(config){
+    window.events=[]
+    window.addEventListener('ll-custom',e=>window.events.push(e.detail))
+    customElements.define('hui-image',class extends HTMLElement {})
+    customElements.define('example-row',class extends HTMLElement {
+      set hass(host){this.textContent=host.states[this.config.entity].state}
+    })
+    window.loadCardHelpers=async()=>({createRowElement(config){
+      return Object.assign(document.createElement(config.type.slice(7)),{config})
+    },createCardElement(config){
       window.originalCards.push(config)
       const el=document.createElement('test-native-card')
       el.textContent=config.type
@@ -98,8 +107,14 @@ export async function commonCards(page, go, engine) {
   await card('shopping-list').getByRole('checkbox',{name:'Rolled oats'}).waitFor()
   await card('weather-forecast').getByText('sunny').waitFor()
   await card('sensor').locator('polyline').waitFor()
-  assert.deepEqual(await root.locator('[data-react-card]').evaluateAll(nodes=>nodes.map(n=>n.dataset.reactCard)),common.map(c=>c.type))
-  assert.deepEqual(await page.evaluate(()=>window.originalCards),complex)
+  await root.locator('example-row').waitFor()
+  assert.deepEqual(await root.locator('[data-react-card]').evaluateAll(nodes=>nodes.map(n=>n.dataset.reactCard)),[...common,...complex].map(c=>c.type))
+  assert.deepEqual(await page.evaluate(()=>window.originalCards),[])
+  assert.equal(await root.locator('example-row').textContent(),'on')
+  assert.equal(await card('markdown').last().innerText(),'on')
+  assert.equal(await card('entity').last().evaluate(el=>getComputedStyle(el).color),'rgb(255, 0, 0)')
+  assert.deepEqual(await root.locator('hui-image').evaluate(el=>[el.cameraImage,el.cameraView,el.hass.states[el.entity].state]),['camera.bench','live','idle'])
+  await card('custom:mushroom-light-card').getByText('50%').waitFor()
   assert.equal(await card('gauge').locator('meter').getAttribute('data-tone'),'yellow')
   assert.equal(await card('markdown').locator('strong').innerText(),'Bench')
   assert.equal(await root.locator('img').evaluateAll(xs=>xs.filter(x=>x.naturalWidth>0).length),3)
@@ -130,11 +145,21 @@ export async function commonCards(page, go, engine) {
   assert.deepEqual(commands[1].slice(2),[{brightness_pct:45},{entity_id:lamp}])
   assert.deepEqual(commands[4][2],{temperature:21.5})
   assert.equal(await page.evaluate(()=>window.calls.filter(x=>x==='light.kitchen').length),2)
+  await card('button').last().getByRole('button').click()
+  assert.deepEqual(await page.evaluate(()=>window.events),[complex[2].tap_action])
+  await card('custom:mushroom-light-card').getByRole('button').click()
+  await card('tile').getByRole('slider').press('ArrowRight')
+  await card('tile').getByRole('slider').press('Home')
+  assert.deepEqual(await page.evaluate(()=>window.services.slice(-3).map(x=>[x[1],x[2]?.brightness_pct??null,x[3].entity_id])),
+    [['toggle',null,lamp],['turn_on',51,lamp],['turn_off',null,lamp]])
   await page.evaluate(()=>{
     const host=document.querySelector('home-assistant').shadowRoot.querySelector('home-assistant-main')
-    host.hass={...host.hass,states:{...host.hass.states,'sensor.kitchen':{...host.hass.states['sensor.kitchen'],state:'92'}}}
+    host.hass={...host.hass,states:{...host.hass.states,'sensor.kitchen':{...host.hass.states['sensor.kitchen'],state:'92'},
+      'light.kitchen':{...host.hass.states['light.kitchen'],state:'off'}}}
   })
   await card('gauge').locator('meter[data-tone=red]').waitFor()
+  assert.equal(await card('markdown').last().innerText(),'off')
+  assert.equal(await root.locator('example-row').textContent(),'off')
   await page.evaluate(()=>{
     const host=document.querySelector('home-assistant').shadowRoot.querySelector('home-assistant-main')
     host.hass={...host.hass,connected:false}
@@ -143,7 +168,7 @@ export async function commonCards(page, go, engine) {
   assert(await card('light').getByRole('switch').isDisabled())
   await button.press('Shift+Enter')
   await card('button').getByRole('alert').waitFor()
-  assert.equal(await page.evaluate(()=>window.services.length),commands.length)
+  assert.equal(await page.evaluate(()=>window.services.length),commands.length+3)
   await page.waitForFunction(()=>window.forecastClosed)
   await root.getByRole('button',{name:'Open original',exact:true}).click()
 
@@ -154,6 +179,8 @@ export async function commonCards(page, go, engine) {
     for(const id of ['light.kitchen','sensor.kitchen','todo.shopping','todo.shopping_list','weather.home','climate.main','media_player.studio']){
       states[id]={state:'20',attributes:{friendly_name:'<i>Test</i>',supported_features:5}}
     }
+    states['camera.bench']={state:'idle'}
+    states['light.kitchen'].attributes.supported_color_modes=['brightness']
     window.commands=[]
     const input={states,shoppingList:'todo.shopping_list',tasks:[{uid:'id',summary:'Apples',status:'needs_action'}],
       forecast:[{condition:'windy',datetime:'Friday',temperature:60}],history:[1,5,3],dispatch:c=>window.commands.push(c)}
@@ -163,11 +190,19 @@ export async function commonCards(page, go, engine) {
       return window.HomeReactorCards.renderCard(root,config,input)
     })
   },{common,complex})
-  assert.deepEqual(actual,[...common.map(()=>true),...complex.map(()=>false)])
+  assert.deepEqual(actual,[...common.map(()=>true),true,false,true,false,true,true,true])
   assert.equal(await page.locator('[data-card] i').count(),0)
-  await page.locator('[data-card=button] button').press('Shift+Enter')
+  await page.locator('[data-card=button] button').first().press('Shift+Enter')
   assert.deepEqual(await page.evaluate(()=>window.commands[0].data),{brightness_pct:45})
   await page.locator('[data-card=todo-list] [role=checkbox]').click()
   assert.equal(await page.evaluate(()=>window.commands[1].service),'update_item')
-  console.log(engine,'18 common React and vanilla cases, 7 conservative handoffs; gestures and state passed')
+  const slots=await page.evaluate(([entities,camera])=>{
+    const states={'camera.bench':{state:'idle'},'light.kitchen':{state:'on'}}
+    const root=document.createElement('div')
+    const bindings={states,customRow:spec=>Object.assign(document.createElement('span'),{textContent:spec.entity}),
+      camera:id=>Object.assign(document.createElement('span'),{textContent:id})}
+    return [entities,camera].map(config=>window.HomeReactorCards.renderCard(root,config,bindings)&&root.querySelector('span').textContent)
+  },[complex[1],complex[3]])
+  assert.deepEqual(slots,[lamp,'camera.bench'])
+  console.log(engine,'25 React cards (2 hosted parts), 23 standalone vanilla; gestures and state passed')
 }

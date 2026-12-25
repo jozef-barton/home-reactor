@@ -10,11 +10,20 @@ try {
   const ids=['light.kitchen','sensor.kitchen','weather.home','media_player.studio','climate.main',
     'script.run','cover.blind','todo.shopping','todo.shopping_list']
   const states=Object.fromEntries(ids.map(entity_id=>[entity_id,{entity_id,state:'20',attributes:{}}]))
+  states['light.kitchen'].attributes.supported_color_modes=['brightness']
+  states['camera.bench']={entity_id:'camera.bench',state:'idle',attributes:{}}
   const h={states,entities:{'todo.shopping_list':{platform:'shopping_list'}}}
   const tile=common.find(c=>c.type==='tile')
   const cases=[
     ...common.map(c=>[c,'react']),
-    ...complex.map(c=>[c,'native']),
+    ...complex.map(c=>[c,'react']),
+    [{...complex[0],features:[{type:'light-brightness',extra:true}]},'native'],
+    [{...complex[1],entities:[{type:'custom:example-row',entity:'light.kitchen',extra:true}]},'native'],
+    [{...complex[2],tap_action:{action:'fire-dom-event',confirmation:{exemptions:[]}}},'native'],
+    [{...complex[3],camera_view:'auto'},'native'],
+    [{...complex[4],content:'{{ states("light.kitchen") | upper }}'},'native'],
+    [{...complex[5],card_mod:{style:'ha-card {color:red; background:url(/x)}'}},'native'],
+    [{...complex[6],show_brightness_control:true},'native'],
     ...['script.run','cover.blind'].map(id=>[{type:'entities',entities:[id],show_header_toggle:false},'native']),
     ...[{name:{type:'device'}},{entity:'sensor.missing'},{tap_action:{action:'navigate',navigation_path:'//example.org'}},
       {tap_action:{action:'toggle',confirmation:{exemptions:[]}}},{double_tap_action:{action:'unknown'}},

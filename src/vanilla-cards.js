@@ -35,6 +35,12 @@ var HomeReactorCards = (function(exports) {
 			const allowed = ["action", "confirmation"];
 			let command;
 			switch (a.action) {
+				case "fire-dom-event":
+					command = {
+						kind: "event",
+						detail: a
+					};
+					break;
 				case "none":
 					if (!only(a, ["action"])) return null;
 					delete result[key];
@@ -102,7 +108,14 @@ var HomeReactorCards = (function(exports) {
 		};
 		const fire = (key) => {
 			const command = read()[key];
-			if (command && el.isConnected && !el.disabled) run(command);
+			if (!command || !el.isConnected || el.disabled) return;
+			if (command.kind === "event") {
+				if (!command.confirm || window.confirm(command.confirm)) el.dispatchEvent(new CustomEvent("ll-custom", {
+					bubbles: true,
+					composed: true,
+					detail: structuredClone(command.detail)
+				}));
+			} else run(command);
 		};
 		el.addEventListener("pointerdown", (e) => {
 			if (e.button !== 0 || !e.isPrimary) return;
@@ -164,6 +177,7 @@ var HomeReactorCards = (function(exports) {
 		};
 	}
 	// src/cards/model.ts
+	var setBrightness = (id, pct) => pct === 0 ? service(id, "turn_off") : service(id, "turn_on", { brightness_pct: pct });
 	var layout = [
 		"type",
 		"grid_options",
@@ -180,7 +194,15 @@ var HomeReactorCards = (function(exports) {
 	var text = (v) => typeof v === "string" ? v : "";
 	var number = (v) => typeof v === "number" && Number.isFinite(v);
 	var localImage = (v) => typeof v === "string" && /^\/(local|api\/image\/serve)\//.test(v) && !/[\\\s{}]|(?:^|\/)\.\.(?:\/|$)/.test(v);
-	function markdown(content) {
+	function markdown(content, states) {
+		const lookup = text(content).match(/^\s*\{\{\s*states\(\s*(['"])([a-z_][a-z0-9_]*\.[a-z0-9_]+)\1\s*\)\s*\}\}\s*$/);
+		if (lookup && typeof states[lookup[2]]?.state === "string") return [{
+			level: 0,
+			parts: [{
+				text: states[lookup[2]].state,
+				bold: false
+			}]
+		}];
 		if (typeof content !== "string" || /[<>`[\]{}_|~\\]|^\s*(?:[-+*] |\d+\. |#{4}|---)/m.test(content)) return;
 		const blocks = [];
 		for (const line of content.split(/\r?\n/)) {
@@ -205,7 +227,7 @@ var HomeReactorCards = (function(exports) {
 		const name = text(c.name) || text(a.friendly_name) || id.split(".")[1].replaceAll("_", " ");
 		const online = b.connected !== false && !["unknown", "unavailable"].includes(state);
 		const toggle = canToggle(id);
-		const bound = actions(c, id, type === "button" && toggle ? {
+		const bound = actions(c, id, (type === "button" || type === "custom:mushroom-light-card") && toggle ? {
 			tap: service(id, "toggle"),
 			hold: info(id)
 		} : { tap: info(id) });
@@ -280,7 +302,7 @@ var HomeReactorCards = (function(exports) {
 			return;
 		}
 		if (type === "markdown" && fits("title", "content", ...gestures)) {
-			const blocks = markdown(c.content), bound = actions(c, "", {});
+			const blocks = markdown(c.content, b.states), bound = actions(c, "", {});
 			if (blocks && bound) return {
 				...m,
 				blocks,
@@ -289,8 +311,9 @@ var HomeReactorCards = (function(exports) {
 			return;
 		}
 		if (type === "picture" || type === "picture-glance" || type === "picture-entity") {
-			if (!localImage(c.image)) return;
-			m.image = c.image;
+			if (type === "picture-entity" && c.camera_view === "live" && text(c.entity).startsWith("camera.") && !("image" in c)) m.camera = text(c.entity);
+			else if (localImage(c.image) && !("camera_view" in c)) m.image = c.image;
+			else return;
 			if (type !== "picture-entity") {
 				const bound = actions(c, "", {});
 				if (!bound) return;
@@ -309,8 +332,12 @@ var HomeReactorCards = (function(exports) {
 				if (!number(c.columns) || !Number.isInteger(c.columns) || c.columns < 1 || c.columns > 12) return;
 				m.columns = c.columns;
 			}
-			for (const row of c.entities) {
+			for (const [index, row] of c.entities.entries()) {
 				const spec = typeof row === "string" ? { entity: row } : row;
+				if (type === "entities" && record(spec) && /^custom:[a-z][a-z0-9_-]*-[a-z0-9_-]+$/.test(text(spec.type)) && only(spec, ["type", "entity"]) && typeof spec.entity === "string" && b.states[spec.entity]) {
+					(m.customRows ??= /* @__PURE__ */ new Map()).set(index, spec);
+					continue;
+				}
 				if (!record(spec) || !only(spec, entityFields)) return;
 				const item = reading(spec, b, type);
 				if (!item) return;
@@ -319,6 +346,10 @@ var HomeReactorCards = (function(exports) {
 			}
 			if (type === "entities" && c.show_header_toggle !== false) {
 				const targets = m.rows.filter((r) => r.toggle && r.online);
+				for (const spec of m.customRows?.values() || []) {
+					const item = reading({ entity: spec.entity }, b, type);
+					if (item?.toggle && item.online) targets.push(item);
+				}
 				if (targets.length) m.headerToggle = {
 					kind: "service",
 					domain: "homeassistant",
@@ -329,20 +360,21 @@ var HomeReactorCards = (function(exports) {
 			return m;
 		}
 		const options = {
-			tile: [],
-			entity: [],
+			tile: ["features"],
+			entity: ["card_mod"],
 			button: ["title", "show_state"],
 			gauge: [
 				"min",
 				"max",
 				"severity"
 			],
+			"custom:mushroom-light-card": [],
 			sensor: ["graph", "hours_to_show"],
 			light: [],
 			"media-control": [],
 			thermostat: [],
 			"weather-forecast": ["forecast_type", "show_forecast"],
-			"picture-entity": ["image"],
+			"picture-entity": ["image", "camera_view"],
 			"todo-list": ["title"],
 			"shopping-list": ["title"]
 		};
@@ -363,6 +395,33 @@ var HomeReactorCards = (function(exports) {
 			command: service(id, name, data)
 		});
 		switch (type) {
+			case "tile":
+				if ("features" in c) {
+					if (!Array.isArray(c.features) || c.features.length !== 1 || !record(c.features[0]) || !only(c.features[0], ["type"]) || c.features[0].type !== "light-brightness" || !id.startsWith("light.") || !Array.isArray(a.supported_color_modes) || !a.supported_color_modes.some((mode) => [
+						"brightness",
+						"color_temp",
+						"hs",
+						"xy",
+						"rgb",
+						"rgbw",
+						"rgbww",
+						"white"
+					].includes(mode))) return;
+					m.brightness = state === "on" && number(a.brightness) ? Math.round(a.brightness * 100 / 255) : 0;
+				}
+				break;
+			case "entity":
+				if ("card_mod" in c) {
+					if (!record(c.card_mod) || !only(c.card_mod, ["style"])) return;
+					const color = text(c.card_mod.style).match(/^\s*ha-card\s*\{\s*color\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3}|red|blue|green|black|white|orange|purple|gray|yellow)\s*;?\s*\}\s*$/i);
+					if (!color) return;
+					m.color = color[1];
+				}
+				break;
+			case "custom:mushroom-light-card":
+				if (!id.startsWith("light.")) return;
+				if (row.online && state === "on" && number(a.brightness)) row.text = `${Math.round(a.brightness * 100 / 255)}%`;
+				break;
 			case "button":
 				if (c.show_state !== true) row.text = "";
 				break;
@@ -454,7 +513,7 @@ var HomeReactorCards = (function(exports) {
 		cleanup.get(root)?.();
 		cleanup.delete(root);
 		const model = interpret(config, bindings);
-		if (!model || config.disabled || config.visibility) {
+		if (!model || config.disabled || config.visibility || model.camera && !bindings.camera || model.customRows && !bindings.customRow) {
 			root.replaceChildren();
 			return false;
 		}
@@ -462,6 +521,7 @@ var HomeReactorCards = (function(exports) {
 		const card = document.createElement("section");
 		card.className = "hr-card";
 		card.dataset.card = type;
+		if (model.color) card.style.color = model.color;
 		const dispose = [];
 		cleanup.set(root, () => dispose.forEach((stop) => stop()));
 		function add(tag, text = "", parent = card) {
@@ -488,12 +548,13 @@ var HomeReactorCards = (function(exports) {
 		function button(label, commands, disabled = false) {
 			const el = add("button", label);
 			el.type = "button";
-			el.disabled = disabled || !bindings.dispatch;
+			el.disabled = disabled || !bindings.dispatch && !Object.values(commands).some((c) => c.kind === "event");
 			dispose.push(bindGestures(el, () => commands, run));
 			return el;
 		}
 		const interactive = (a) => !!(a.tap || a.hold || a.double);
 		if (title) add("h2", title);
+		if (model.camera) card.append(bindings.camera(model.camera));
 		if (image) {
 			const events = type === "picture-entity" ? rows[0].actions : actions;
 			const img = add("img", "", interactive(events) ? button("", events) : card);
@@ -506,11 +567,27 @@ var HomeReactorCards = (function(exports) {
 		}
 		if (!image && interactive(actions)) button("Run action", actions);
 		if (headerToggle) button(headerToggle.service === "turn_on" ? "Turn all on" : "Turn all off", { tap: headerToggle });
-		for (const row of rows) {
+		for (let i = 0, j = 0; i < rows.length + (model.customRows?.size || 0); i++) {
+			const custom = model.customRows?.get(i);
+			if (custom) {
+				card.append(bindings.customRow(structuredClone(custom)));
+				continue;
+			}
+			const row = rows[j++];
 			const label = [row.name, row.text].filter(Boolean).join(" · ");
 			if (interactive(row.actions)) button(label, row.actions);
 			else add("p", label);
 			if (row.toggle) button(row.state === "on" ? "Turn off" : "Turn on", { tap: row.toggle }, !row.online);
+		}
+		if (model.brightness !== void 0) {
+			const input = add("input");
+			input.type = "range";
+			input.value = String(model.brightness);
+			input.setAttribute("aria-label", `${rows[0].name} brightness`);
+			input.disabled = !rows[0].online || !bindings.dispatch;
+			input.onchange = () => {
+				if (!input.disabled) run(setBrightness(rows[0].id, input.valueAsNumber));
+			};
 		}
 		if (model.subtitle) add("p", model.subtitle);
 		if (scale) {

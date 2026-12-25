@@ -1,5 +1,7 @@
 .importPage { min-inline-size:0; }
 .interpreted { overflow-wrap:anywhere }
+.interpreted input[type=range] { width:100%;accent-color:var(--accent);min-height:36px }
+.interpreted .cardImage hui-image { display:block;width:100% }
 .interpreted .cardGlance { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(92px,100%),1fr));gap:8px }
 .interpreted .cardGlance .entity { min-width:0;border:0 }
 .interpreted .cardGlance .rowMain { display:flex;flex-direction:column;text-align:center }

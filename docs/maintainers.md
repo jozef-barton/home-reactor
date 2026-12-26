@@ -9,7 +9,7 @@
 
 ## Repository settings
 
-Keep workflow permissions read-only by default, require full action SHAs and review fork runs without granting secrets or write access. Review Dependabot PRs like any other change. Check the actionlint download checksum and hassfest image digest when updating CI tooling; these pins are separate from action updates.
+Keep workflow permissions read-only by default, require full action SHAs and review fork runs without granting secrets or write access. Review Dependabot PRs like any other change. npm and GitHub Actions get weekly version checks. The pinned Python test environment gets security updates only: Core requires exact dependency versions. Upgrade that environment as a unit using the target Core version’s constraints, then verify all three startup modes and the card suite. Check the actionlint download checksum and hassfest image digest when updating CI tooling; these pins are separate from action updates.
 
 When branch protection is available, confirm a recent run on `main` passed the five checks in [the protection policy](../.github/main-protection.json). It requires up-to-date PRs and resolved conversations even for admins, blocks force pushes and deletion, and allows a solo maintainer to merge without self-approval. The checks are tied to the GitHub Actions app on GitHub.com. For an **unprotected** upstream `main` only, from the upstream checkout with GitHub CLI:
 

@@ -8,17 +8,17 @@
 
 ![The fictional Willow House dashboard on a light desktop and a dark phone](docs/preview.png)
 
-Home Reactor is a community integration. It reads the current dashboard through your signed-in browser, renders supported views and leaves the saved dashboard intact. On a real installation, controls still operate real devices.
+Home Reactor is a community integration. It reads your dashboard through your signed-in browser, renders supported views in React and leaves the saved dashboard intact. You can check compatibility before opting in. On a real installation, controls still operate real devices.
+
+[Try the fictional home](#one-minute-quickstart) · [Install in Home Assistant](#install-in-home-assistant) · [Check compatibility](#compatibility)
 
 For supported cards, you can edit [ordinary React components](renderer/cards.tsx) with typed readings and callbacks. The [Home Assistant adapter](renderer/card-binding.ts) handles the signed-in connection. The same [card interpreter](src/cards/model.ts) works in a plain JavaScript page or a Chakra app. See [examples, measured coverage and limits](docs/renderer.md#editable-cards).
 
 ## How is this different from HAKit?
 
-HAKit is an excellent React toolkit for developers creating custom Home Assistant interfaces - choose it when you want to design a new React application. home-reactor takes a different starting point: the Home Assistant dashboard you already have. It brings a React rendering to your existing views, lets you try it on your own account, and keeps the original one click away.
+HAKit is a great choice for building a new Home Assistant interface in React. Home Reactor starts with the dashboard you already have. You can try a React view on your own account and switch back with **Open original**.
 
-Tunet and Glance offer polished alternative dashboards you configure anew. Dashboard Studio lets you author JSX dashboards inside Home Assistant and import existing dashboards into its editor and preview.
-
-Try a view in your signed-in session, switch back with **Open original**, or use the [recovery link](#install-in-home-assistant) if the renderer won't start. For a new page, the [CSS starter](#adopt-it-in-your-app) needs no build.
+Tunet and Glance offer polished alternatives for creating a dashboard. Dashboard Studio lets you author JSX dashboards inside Home Assistant and import existing dashboards into its editor and preview.
 
 ## One-minute quickstart
 
@@ -31,11 +31,11 @@ npm ci
 npm run dev
 ```
 
-Open the local URL printed by Vite. Toggle **Living room lights**, press **Ctrl+K** or **⌘K** to search, then open **Downstairs → Kitchen**. Choose **Open original** to see the simulated native panel.
+Open the local URL printed by Vite. Toggle **Living room lights**, press **Ctrl+K** or **⌘K** to search, then **Esc** to close search. Open **Downstairs → Kitchen** and choose **Open original** to see the simulated native panel.
 
 ## Install in Home Assistant
 
-1. Back up your configuration. Copy [the entire `home_reactor` folder](custom_components/home_reactor) to `/config/custom_components/home_reactor/`. The built JavaScript is included.
+1. Back up your configuration. From a checkout or an extracted **Code → Download ZIP** archive, copy [the entire `home_reactor` folder](custom_components/home_reactor) to `/config/custom_components/home_reactor/`. The JavaScript and fonts are included. No Node.js or build step is needed on Home Assistant.
 2. Restart Core, then choose **Settings → Devices & services → Add integration → Home Reactor**. Or, instead of using the setup screen, add this to `configuration.yaml` before restarting:
 
    ```yaml
@@ -43,11 +43,13 @@ Open the local URL printed by Vite. Toggle **Living room lights**, press **Ctrl+
      default_for_all: false
    ```
 
-3. Refresh your browser. **The renderer starts off.** In **Profile → Renderer**, choose **Check compatibility** for a dashboard to preview its card types, then turn on **Use React renderer** for this account and browser. Choose Auto, Light or Dark and expand a dashboard to switch individual views.
+3. Refresh your browser. **The renderer starts off.** Open **Profile → Renderer**. Under **Check compatibility**, select your dashboard (for example, **Check Downstairs**) to preview its card types. Turn on **Use React renderer** for this account and browser. Expand a dashboard to switch individual views.
 
 Set `default_for_all: true` only if you want every account to start enabled. Saved browser choices take priority.
 
-**Need the native interface?** Open `/config?home_reactor=off` directly in a new tab. [Recovery, removal and upgrade notes](docs/renderer.md#rollout-and-recovery)
+**Upgrading?** Back up local changes, replace the whole integration folder from one build, restart Core and refresh the browser. See [upgrade, rollback and removal](docs/renderer.md#rollout-and-recovery).
+
+**Need the native interface?** Choose **Open original** on the page. If the renderer won’t start, open `/config?home_reactor=off` on your Home Assistant server in a new tab.
 
 ## Replace one page
 
@@ -57,7 +59,7 @@ Add this line to `renderer/pages.ts` and reload **Lights** in the preview:
 import '../examples/garden'
 ```
 
-The [Garden example](examples/garden.tsx) filters the current account’s lights and uses the built-in controls. Remove the import to undo it. For your own view, follow the [page recipe and extension API](docs/renderer.md#write-a-page). Rebuild before copying changes to Home Assistant.
+The [Garden example](examples/garden.tsx) filters the current account’s lights and uses the built-in controls. Remove the import to undo it. For your own view, follow the [page recipe and extension API](docs/renderer.md#write-a-page). Run `npm run build` before copying changes to Home Assistant.
 
 ## Customize with an AI assistant
 
@@ -121,24 +123,30 @@ Run `npm install --install-links ../home-reactor` in your Vite + React 19 app. I
 
 ## FAQ
 
-**Will every card work?** No guarantee. Home Reactor converts supported cards, asks Home Assistant to render complex cards and keeps unsupported views in the original panel. See the [dashboard matrix](docs/renderer.md#dashboard-compatibility) and [eight real community resource checks](docs/cards.md).
+**Will every card work?** No. Home Reactor renders supported cards, asks Home Assistant to render others and leaves unsupported views in the original panel. Custom cards may still need their installed resources. See the [dashboard matrix](docs/renderer.md#dashboard-compatibility) and [eight community resource checks](docs/cards.md).
+
+**Does the original dashboard keep running underneath?** Home Reactor detaches the original view while rendering an imported dashboard and restores it on return. In [isolated startup checks](docs/cards.md#history-cost), one hosted history graph opened one stream. A React sensor line made one history query and opened no streams.
 
 **Which name goes where?** Use `home_reactor` in Home Assistant and YAML, `home-reactor` for the package, and `window.homeReactor` for extensions. Version 0.4 changes all pre-release identifiers. Back up before switching; there are no compatibility aliases.
 
 ## Compatibility
 
-These Core/frontend pairs passed isolated Python 3.14 startup checks with empty YAML, explicit enablement and setup through a config entry. The checks verify the frontend module URL, HTTP asset bytes and config-entry unload. The split loader and versioned cache paths were retested on **2026.12.2** only. The other rows refer to the earlier single-module build.
+**Card coverage in 0.4.1.** React rendered all **25 layouts** in a [fixed test set](docs/renderer.md#editable-cards). **23** needed no native visual component. The other two used an installed custom entity row or Home Assistant’s camera player. The camera check covered an offline binding, not live playback. Vanilla renders the same 23 on its own, or all 25 if you supply both elements.
 
-| Core | Frontend | Isolated checks |
+These counts apply only to the tested configurations. The importer handles a standalone `states()` lookup and a single supported `ha-card` text color, not general templates or arbitrary card-mod CSS.
+
+**Home Assistant.** Isolated Python 3.14 checks covered empty YAML, explicit enablement and config-entry setup. They verified the frontend module URL, served files and config-entry unload.
+
+| Core | Frontend | Build that passed |
 | --- | --- | --- |
-| 2026.12.3 | 20261125.7 | Passed |
-| 2026.12.2 | 20261125.5 | Passed |
-| 2026.11.3 | 20261028.8 | Passed |
-| 2026.10.4 | 20260930.5 | Passed |
+| 2026.12.2 | 20261125.5 | 0.4.1, split loader and versioned assets |
+| 2026.12.3 | 20261125.7 | Earlier single-module build |
+| 2026.11.3 | 20261028.8 | Earlier single-module build |
+| 2026.10.4 | 20260930.5 | Earlier single-module build |
 
-On Home Assistant Green with Core 2026.12.2 and frontend 20261125.5, a signed-in check of **0.4.0** covered dashboard navigation and the native recovery URL with explicit `default_for_all: true`. The distributed component does not migrate pre-release keys.
+On Home Assistant Green (Core 2026.12.2, frontend 20261125.5), signed-in checks of **0.4.1** with `default_for_all: true` covered imported views, native fallback, preference persistence, **Open original** and the recovery URL. Saved dashboard files were unchanged. The distributed component does not migrate pre-release keys.
 
-The browser suite uses a simulated host at 390, 820 and 1440 px in light and dark. CI targets Chromium, Firefox and WebKit. WebKit is not a physical Safari test. The English interface needs CSS `light-dark()`, constructable stylesheets, native dialogs and shadow DOM.
+**Browsers.** CI tests Chromium, Firefox and WebKit with a simulated host at 390, 820 and 1440 px in light and dark. Separately, **Safari 26.5 on macOS 26.5.1** passed desktop checks of the fictional production preview: opt-in, all 25 card layouts, selected interactions, recovery, bypass and the Garden override. The English interface needs CSS `light-dark()`, constructable stylesheets, native dialogs and shadow DOM.
 
 ## Security
 

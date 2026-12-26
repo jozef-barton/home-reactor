@@ -8,9 +8,9 @@ Both the setup screen and an empty YAML entry start with the original interface.
 
 For an upgrade, back up the integration directory, configuration and any custom pages. Replace the whole `custom_components/home_reactor` directory, restart Core and refresh the browser. The Python loader and **all** of `www/` must come from the same build. The script and font paths share a version derived from their contents. For an earlier pre-release with a different domain, remove its registration, update extension IDs and reinstall. To roll back, restore the old directory and configuration as a unit and restart.
 
-On an ordinary dashboard, an opted-out account loads only the bootstrap and preference helper (about 2 kB combined before compression). They check navigation, storage and account changes. Opening Profile, Settings or the renderer options loads the React bundle so you can inspect compatibility or opt in. Sidebar subscriptions and summary requests start only on opt-in.
+On a fresh load of an ordinary dashboard, an opted-out account downloads only `home-reactor.js` and its shared helper `suspend.js` (about 3.6 kB combined before compression in 0.4.1). The loader checks navigation, storage and account changes. Opening Profile, Settings or the renderer options loads the React bundle so you can inspect compatibility or opt in. Sidebar subscriptions and summary requests start only on opt-in.
 
-Use **Open original** on a redesigned page to visit Home Assistant’s version. For emergency recovery, load `/config?home_reactor=off` directly in a fresh tab. When that parameter is present at startup the module does nothing for the lifetime of the tab. To remove the integration, remove its config entry or its YAML key, restart and refresh. Remove the directory after disabling it.
+Use **Open original** on a redesigned page to visit Home Assistant’s version. For emergency recovery, load `/config?home_reactor=off` directly in a fresh tab. This skips startup until the next full page load and leaves your preferences intact. To remove the integration, remove its config entry or its YAML key, restart and refresh. Remove the directory after disabling it.
 
 ## Content security policy
 
@@ -31,7 +31,7 @@ For the separate isolated Core run using published community resources and recor
 | Manual dashboard with multiple views | React tabs navigate between visible views. A view restricted to a different account is absent. |
 | Panel with a picture entity and markdown, header and badge | React layout with plain Markdown; badges and unsupported picture options use HA. |
 | Masonry view with history graph, energy distribution, map, calendar and a thermostat with extra features | Native card factories, in a responsive grid. Placement, spans, view themes and square sizing can differ. |
-| Mushroom light, Button Card and Mini Graph Card configurations | Native factory handoff only. Install the corresponding resources in HA. No community bundles are redistributed. |
+| Mushroom light with `show_brightness_control`, Button Card and Mini Graph Card | HA renders these configurations using installed resources. The basic Mushroom light example below uses React. No community bundles are redistributed. |
 | Native element after a state update | The same element receives the new authenticated `hass` object. |
 | State-based conditional card | Absent initially, mounts on match and unmounts when false. Other visibility rules require HA support; if the helper is absent the view stays native. |
 | Missing custom card returning an error element | Inline unavailable message with **Open original**. Sibling cards stay visible. The original may also need the missing resource. |
@@ -55,7 +55,7 @@ if (!HomeReactorCards.renderCard(root, config, { states })) {
 
 Supply fresh bindings on each render. Vanilla creates ordinary DOM nodes and accepts optional `dispatch`, `history`, `forecast`, `tasks` and `shoppingList` inputs. It makes no connection and cannot mount an HA fallback by itself. Service controls need a dispatcher. `camera(id)` and `customRow(config)` may supply host elements; without them those configurations return `false`. To customize the generated script in this repository edit [dom.ts](../src/cards/dom.ts) and run `npm run build`. Using the shipped script requires no build.
 
-The [fixed corpus](../tests/common.mjs) includes **one common example per family** plus seven advanced configurations. React and vanilla each handle 18/18 common examples. Across the full set, React card layouts went from 4/25 (`d0870d0`) to 18/25 (`ae3dd61`) to **25/25 with two hosted parts**. **23/25** need no native visual component. Standalone vanilla handles those 23 without host elements. These are fixture counts, not usage statistics or full feature parity.
+The [fixed test set](../tests/common.mjs) includes 18 common examples (one per family) and seven advanced configurations. React renders **25/25 layouts**. **23/25** need no native visual component; the other two host a custom row or camera player. Vanilla handles the same 23 alone and all 25 with caller-supplied elements. These counts describe the examples below, not usage statistics or full feature parity.
 
 | Examples | Scope |
 | --- | --- |

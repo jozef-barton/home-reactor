@@ -17,7 +17,7 @@ The heading and simple entity row were React controls. Home Assistant created th
 | [layout-card 2.4.7](https://github.com/thomasloven/lovelace-layout-card/tree/v2.4.7) · MIT | Two child cards stayed side by side. A full `custom:grid-layout` view used the original HA panel, not the importer. |
 | [card-mod 4.2.1](https://github.com/thomasloven/lovelace-card-mod/tree/v4.2.1) · MIT | Styling resource, not a card. A native Entities card kept a computed 7 px colored border even with deliberately delayed loading. No theme-wide styling claim. |
 
-**Loading order matters.** A cold start could mount the Entities card before card-mod installed its first-render hooks. Cards with `card_mod` (including nested rows) now wait for registration for up to three seconds. Other cards proceed immediately. If that resource is absent or slower, the card can still be used without the requested styling.
+**Loading order matters.** A cold start could mount the Entities card before card-mod installed its first-render hooks. Native cards with `card_mod` (including nested rows) wait for registration for up to three seconds. If that resource is absent or slower, the card can still be used without the requested styling. The [single foreground color example](renderer.md#editable-cards) is handled directly by the importer.
 
 **Recovery:** An unregistered custom card produced an inline message alongside a working heading. **Open original** restored the same dashboard and selected view. HA still reports the missing resource until it is installed. A custom view type stayed with HA automatically. Opening the working dashboard with `?home_reactor=off` loaded the original cards without mounting Home Reactor. See also [recovery and the simulated corpus](renderer.md#dashboard-compatibility).
 
@@ -25,14 +25,14 @@ The heading and simple entity row were React controls. Home Assistant created th
 
 In a separate view the gauge, button, glance, sensor line and plain Markdown rendered as five React cards, with zero hosted elements in the overlay. The meter read 18, recorder data drew the React line and the button opened HA's more-info dialog.
 
-The renderer disconnects the original `hui-view` while importing a dashboard. The Lovelace configuration host remains available to helpers and dashboard templates. Unsupported views, editing and **Open original** restore the native view. The previous version (`ae3dd61`) left an extra history stream behind each example. Fresh Chromium tabs now send these commands at startup on the Core/frontend pair above:
+The renderer disconnects the original `hui-view` while importing a dashboard. The Lovelace configuration host remains available to helpers and dashboard templates. Unsupported views, editing and **Open original** restore the native view. Fresh Chromium tabs sent these commands at startup on the Core/frontend pair above:
 
 | Fixture | Original only (`?home_reactor=off`) | Hybrid |
 | --- | --- | --- |
 | One hosted `history-graph` | 1 HA graph, 1 `history/stream` | 1 HA graph, 1 `history/stream` |
 | One reinterpreted sensor line | 1 HA graph, 1 `history/stream` | 0 HA graphs, 0 streams, 1 `history/history_during_period` |
 
-These counts measure startup requests, not ongoing bandwidth. The React history query refreshes every two minutes while visible. A delayed or failed renderer download releases the original after four seconds. If the original starts first, its stream may open before the view disconnects.
+These counts measure startup requests, not ongoing bandwidth. The React history query refreshes every two minutes while visible. The loader releases the original view immediately on a download error or after four seconds if the download stalls. If the original starts first, its stream may open before the view disconnects.
 
 ## Repeat locally
 

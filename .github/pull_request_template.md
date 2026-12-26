@@ -1,11 +1,13 @@
-## What changes for the user?
+## What changed and why?
 
-## How to try it
+<!-- Link an issue if there is one. Include reproduction steps or a fictional example. -->
 
-## Verification
+## How did you verify it?
 
-- [ ] I checked the affected page as a member and an admin where relevant.
-- [ ] I checked phone and desktop layouts, keyboard navigation, and both themes.
-- [ ] I verified the original page and its permissions are still accessible.
-- [ ] I ran the production build and tests or described remaining gaps.
-- [ ] All example dashboards, logs and screenshots use fictional data.
+<!-- Commands, results and gaps. For UI changes include a fictional preview, phone/desktop,
+both themes, keyboard, member/admin and Open original where relevant. -->
+
+## Impact
+
+<!-- Mention updated docs, generated files, install or compatibility changes if applicable.
+Keep household exports, real screenshots, tokens, URLs and identifying logs out of the PR and commits. -->

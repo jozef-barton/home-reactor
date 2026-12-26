@@ -36,12 +36,10 @@ These counts measure startup requests, not ongoing bandwidth. The React history 
 
 ## Repeat locally
 
-Use Node 24+, `npm ci`, `npx playwright install chromium` and `npm run build`. In a disposable Linux Python 3.14 environment with C/C++ build tools and Python headers, install:
+Use Node 24 or 26, `npm ci`, `npx playwright install chromium` and `npm run build`. In a disposable Linux Python 3.14 environment with C/C++ build tools and Python headers, install the [same requirements as CI](../tests/requirements.txt):
 
 ```sh
-python -m pip install homeassistant==2026.12.2 home-assistant-frontend==20261125.5 \
-  SQLAlchemy==2.1.9 fnv-hash-fast==2.0.3 psutil-home-assistant==0.0.1 \
-  pymicro-vad==1.0.1 pyspeex-noise==1.0.2
+python -m pip install -r tests/requirements.txt
 ```
 
 From the repository root run `npm run test:cards`. Set `HA_PYTHON` to the absolute Python executable if it is not `python3`. On Windows the test launches Python through the default WSL distribution; use a Linux executable path. Core can install additional requirements during bootstrap.

@@ -1,0 +1,4 @@
+# The built renderer, notices and integration are compared byte for byte in CI.
+* text=auto eol=lf
+*.png binary
+*.woff2 binary

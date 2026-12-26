@@ -11,6 +11,7 @@ import socket
 import sys
 import tempfile
 import time
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from homeassistant import bootstrap, core, loader
@@ -43,6 +44,18 @@ TAGGED = [
 ]
 
 
+def download(url):
+    # GitHub's asset backend occasionally returns 503. Never retry a bad pin.
+    for attempt in range(3):
+        try:
+            with urlopen(url, timeout=45) as response:
+                return response.read()
+        except HTTPError as error:
+            if attempt == 2 or error.code not in (502, 503, 504):
+                raise
+            time.sleep(2 ** attempt)
+
+
 def fixtures(www):
     www.mkdir()
     (www / "bubble").mkdir()
@@ -55,8 +68,7 @@ def fixtures(www):
         else:
             url = (f"https://github.com/{repo}/releases/download/{tag}/{name}" if "/" in repo
                    else f"https://raw.githubusercontent.com/thomasloven/{repo}/{tag}/{name}")
-            with urlopen(url, timeout=45) as response:
-                data = response.read()
+            data = download(url)
         if sha256(data).hexdigest() != digest:
             raise ValueError(f"Unexpected upstream bytes: {name}")
         (www / name).write_bytes(data)

@@ -150,7 +150,7 @@ On Home Assistant Green (Core 2026.12.2, frontend 20261125.5), signed-in checks 
 
 ## Security
 
-Only load trusted pages and custom cards. They run with the signed-in browser’s privileges. Enforce access on the server. The renderer uses local fonts and constructed stylesheets. See [content security policy](docs/renderer.md#content-security-policy) for limits. Keep private dashboard exports, credentials and real screenshots out of issues and bundles.
+Only load trusted pages and custom cards. They run with the signed-in browser’s privileges. Enforce access on the server. The renderer uses local fonts and constructed stylesheets. See [content security policy](docs/renderer.md#content-security-policy) for limits. Keep private dashboard exports, credentials and real screenshots out of issues and bundles. [Report vulnerabilities privately](SECURITY.md).
 
 ## Contribute
 

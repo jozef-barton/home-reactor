@@ -1,0 +1,47 @@
+name: Bug report
+description: Reproduce a problem with a page, card, installation or package
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use fictional examples. Never paste dashboard exports, credentials, private URLs, household identifiers or photos.
+        For a suspected vulnerability, follow the [security policy](https://github.com/jozef-barton/home-reactor/security/policy) instead.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the relevant versions and setup. Skip anything that doesn't apply.
+      placeholder: |
+        Home Reactor version or commit, integration or package tier:
+        Home Assistant Core / frontend, YAML or UI setup:
+        Browser, OS, width, theme, member or admin:
+        Custom resources and versions:
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      description: Start from the fictional preview if possible. Include the affected page and steps.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual behavior
+      description: If relevant, does Open original work? Does the issue persist with the renderer off?
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal fictional configuration
+      description: Just the affected card or view, with invented names and values.
+      render: yaml
+  - type: textarea
+    id: error
+    attributes:
+      label: Redacted error
+      description: Only the relevant error message. Remove private paths, addresses, tokens and account details.
+      render: text

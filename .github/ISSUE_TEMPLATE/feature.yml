@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a concrete improvement or a card configuration to support
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Which page, card or package is involved? What do you do today?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What would success look like?
+      description: Describe a small testable outcome and any behavior the original page should retain.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Minimal example or alternative
+      description: Use invented data only. Omit real exports, screenshots, private addresses and credentials.

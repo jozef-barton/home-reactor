@@ -1,8 +1,8 @@
 # Disposable Core test environment only. Update the Core/frontend pair together.
-homeassistant==2026.12.2
-home-assistant-frontend==20261125.5
-SQLAlchemy==2.1.9
+homeassistant==2026.12.3
+home-assistant-frontend==20261223.0
+SQLAlchemy==2.1.10
 fnv-hash-fast==2.0.3
 psutil-home-assistant==0.0.1
-pymicro-vad==1.0.1
-pyspeex-noise==1.0.2
+pymicro-vad==2.1.0
+pyspeex-noise==2.0.1

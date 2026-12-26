@@ -14,9 +14,9 @@ Home Reactor is a community integration. It reads your dashboard through your si
 
 For supported cards, you can edit [ordinary React components](renderer/cards.tsx) with typed readings and callbacks. The [Home Assistant adapter](renderer/card-binding.ts) handles the signed-in connection. The same [card interpreter](src/cards/model.ts) works in a plain JavaScript page or a Chakra app. See [examples, measured coverage and limits](docs/renderer.md#editable-cards).
 
-## How is this different from HAKit?
+## How is this different from React HAKit?
 
-HAKit is a great choice for building a new Home Assistant interface in React. Home Reactor starts with the dashboard you already have. You can try a React view on your own account and switch back with **Open original**.
+[HA Component Kit (HAKit)](https://github.com/shannonhochkins/ha-component-kit) is a great choice for building a new Home Assistant interface in React. Home Reactor starts with the dashboard you already have. You can try a React view on your own account and switch back with **Open original**.
 
 Tunet and Glance offer polished alternatives for creating a dashboard. Dashboard Studio lets you author JSX dashboards inside Home Assistant and import existing dashboards into its editor and preview.
 

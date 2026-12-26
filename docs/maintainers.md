@@ -11,13 +11,17 @@
 
 Keep workflow permissions read-only by default, require full action SHAs and review fork runs without granting secrets or write access. Review Dependabot PRs like any other change. npm and GitHub Actions get weekly version checks. The pinned Python test environment gets security updates only: Core requires exact dependency versions. Upgrade that environment as a unit using the target Core version’s constraints, then verify all three startup modes and the card suite. Check the actionlint download checksum and hassfest image digest when updating CI tooling; these pins are separate from action updates.
 
-When branch protection is available, confirm a recent run on `main` passed the five checks in [the protection policy](../.github/main-protection.json). It requires up-to-date PRs and resolved conversations even for admins, blocks force pushes and deletion, and allows a solo maintainer to merge without self-approval. The checks are tied to the GitHub Actions app on GitHub.com. For an **unprotected** upstream `main` only, from the upstream checkout with GitHub CLI:
+## Merge a contribution
+
+Use a pull request for `main`, including for maintainer changes. Keep the branch up to date, resolve review conversations and wait for the eight checks in [the protection policy](../.github/main-protection.json). No second reviewer is required. The policy applies to admins and blocks force pushes and branch deletion.
+
+- [Checks](../.github/workflows/check.yml): `repository`, `core`, `check (chromium)`, `check (firefox)` and `check (webkit)`.
+- [Security](../.github/workflows/security.yml): `dependencies` checks PRs for newly introduced high or critical dependency vulnerabilities. `codeql (javascript-typescript)` and `codeql (python)` run on PRs, pushes to `main`, weekly and on manual dispatch. A successful analysis means the scan ran, not that the findings list is empty. Check **Security → Code scanning** for alerts.
+
+Before renaming a required job, verify its replacement on a PR and update the live policy and JSON together. The required checks are tied to the GitHub Actions app on GitHub.com. Inspect the current settings from the upstream checkout:
 
 ```sh
-gh api --method PUT repos/{owner}/{repo}/branches/main/protection --input .github/main-protection.json
 gh api repos/{owner}/{repo}/branches/main/protection
 ```
 
-This replaces a policy. If protection already exists, review it and merge the settings manually instead. Keep check names aligned if the workflow changes.
-
-For a public repository, enable **Private vulnerability reporting**, **Secret scanning** and **Push protection** in GitHub security settings. Verify the reporting button on the Security page. The [security workflow](../.github/workflows/security.yml) runs dependency review on public PRs and CodeQL for JavaScript/TypeScript and Python on public PRs, `main` pushes and a weekly schedule. Run it manually after enabling public access to establish the first baseline. Verify a new PR before adding those jobs to required checks.
+Editing the JSON alone does not change GitHub settings. Compare it with the live policy before applying changes and read the settings back afterward. Keep secret scanning, push protection and private vulnerability reporting enabled. Direct sensitive reports to [the security policy](../SECURITY.md), never to a public issue.

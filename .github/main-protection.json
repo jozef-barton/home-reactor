@@ -6,7 +6,10 @@
       {"context": "core", "app_id": 15368},
       {"context": "check (chromium)", "app_id": 15368},
       {"context": "check (firefox)", "app_id": 15368},
-      {"context": "check (webkit)", "app_id": 15368}
+      {"context": "check (webkit)", "app_id": 15368},
+      {"context": "dependencies", "app_id": 15368},
+      {"context": "codeql (javascript-typescript)", "app_id": 15368},
+      {"context": "codeql (python)", "app_id": 15368}
     ]
   },
   "enforce_admins": true,

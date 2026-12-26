@@ -334,7 +334,7 @@ var HomeReactorCards = (function(exports) {
 			}
 			for (const [index, row] of c.entities.entries()) {
 				const spec = typeof row === "string" ? { entity: row } : row;
-				if (type === "entities" && record(spec) && /^custom:[a-z][a-z0-9_-]*-[a-z0-9_-]+$/.test(text(spec.type)) && only(spec, ["type", "entity"]) && typeof spec.entity === "string" && b.states[spec.entity]) {
+				if (type === "entities" && record(spec) && /^custom:[a-z][a-z0-9_]*-[a-z0-9_-]+$/.test(text(spec.type)) && only(spec, ["type", "entity"]) && typeof spec.entity === "string" && b.states[spec.entity]) {
 					(m.customRows ??= /* @__PURE__ */ new Map()).set(index, spec);
 					continue;
 				}
@@ -413,7 +413,7 @@ var HomeReactorCards = (function(exports) {
 			case "entity":
 				if ("card_mod" in c) {
 					if (!record(c.card_mod) || !only(c.card_mod, ["style"])) return;
-					const color = text(c.card_mod.style).match(/^\s*ha-card\s*\{\s*color\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3}|red|blue|green|black|white|orange|purple|gray|yellow)\s*;?\s*\}\s*$/i);
+					const color = text(c.card_mod.style).match(/^\s*ha-card\s*\{\s*color\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3}|red|blue|green|black|white|orange|purple|gray|yellow)\s*(?:;\s*)?\}\s*$/i);
 					if (!color) return;
 					m.color = color[1];
 				}

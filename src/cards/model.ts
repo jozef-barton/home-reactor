@@ -128,7 +128,8 @@ export function interpret(c:Fields, b:Bindings):Model|undefined {
     }
     for (const [index,row] of c.entities.entries()) {
       const spec=typeof row==='string'?{entity:row}:row
-      if(type==='entities'&&record(spec)&&/^custom:[a-z][a-z0-9_-]*-[a-z0-9_-]+$/.test(text(spec.type))&&
+      // The first hyphen separates the name; later hyphens belong to the suffix.
+      if(type==='entities'&&record(spec)&&/^custom:[a-z][a-z0-9_]*-[a-z0-9_-]+$/.test(text(spec.type))&&
           only(spec,['type','entity'])&&typeof spec.entity==='string'&&b.states[spec.entity]){
         ;(m.customRows??=new Map()).set(index,spec)
         continue
@@ -182,7 +183,8 @@ export function interpret(c:Fields, b:Bindings):Model|undefined {
     case 'entity':
       if('card_mod' in c){
         if(!record(c.card_mod)||!only(c.card_mod,['style']))return
-        const color=text(c.card_mod.style).match(/^\s*ha-card\s*\{\s*color\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3}|red|blue|green|black|white|orange|purple|gray|yellow)\s*;?\s*\}\s*$/i)
+        // Only a semicolon can start a second run of trailing whitespace.
+        const color=text(c.card_mod.style).match(/^\s*ha-card\s*\{\s*color\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3}|red|blue|green|black|white|orange|purple|gray|yellow)\s*(?:;\s*)?\}\s*$/i)
         if(!color)return
         m.color=color[1]
       }

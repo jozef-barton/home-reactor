@@ -11656,7 +11656,7 @@ function oc(e, t) {
 		}
 		for (let [i, a] of e.entities.entries()) {
 			let e = typeof a == "string" ? { entity: a } : a;
-			if (n === "entities" && _s(e) && /^custom:[a-z][a-z0-9_-]*-[a-z0-9_-]+$/.test(tc(e.type)) && vs(e, ["type", "entity"]) && typeof e.entity == "string" && t.states[e.entity]) {
+			if (n === "entities" && _s(e) && /^custom:[a-z][a-z0-9_]*-[a-z0-9_-]+$/.test(tc(e.type)) && vs(e, ["type", "entity"]) && typeof e.entity == "string" && t.states[e.entity]) {
 				(r.customRows ??= /* @__PURE__ */ new Map()).set(i, e);
 				continue;
 			}
@@ -11729,7 +11729,7 @@ function oc(e, t) {
 		case "entity":
 			if ("card_mod" in e) {
 				if (!_s(e.card_mod) || !vs(e.card_mod, ["style"])) return;
-				let t = tc(e.card_mod.style).match(/^\s*ha-card\s*\{\s*color\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3}|red|blue|green|black|white|orange|purple|gray|yellow)\s*;?\s*\}\s*$/i);
+				let t = tc(e.card_mod.style).match(/^\s*ha-card\s*\{\s*color\s*:\s*(#[0-9a-f]{6}|#[0-9a-f]{3}|red|blue|green|black|white|orange|purple|gray|yellow)\s*(?:;\s*)?\}\s*$/i);
 				if (!t) return;
 				r.color = t[1];
 			}
